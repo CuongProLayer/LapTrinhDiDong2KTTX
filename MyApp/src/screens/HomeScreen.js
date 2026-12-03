@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Location from 'expo-location';
 import DrawerMenu from '../components/DrawerMenu';
 import InviteIllustration from '../components/InviteIllustration';
 import FilterModal from '../components/FilterModal';
@@ -46,9 +47,13 @@ export default function HomeScreen({
   onCreateEvent,
   userProfile = { name: 'Ashfak Sayem', isPro: false },
   onUpgradePro,
+  detectedCity = '',
+  onDetectedCity,
 }) {
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedCity, setSelectedCity] = useState('All Locations');
+  const [gpsCityLabel, setGpsCityLabel] = useState(detectedCity);
+  const [isLocating, setIsLocating] = useState(false);
   const [activeTab, setActiveTab] = useState('explore');
   const [isDrawerOpen, setIsDrawerOpen] = useState(initialDrawerOpen);
   const [selectedDrawerItem, setSelectedDrawerItem] = useState('profile');
@@ -68,6 +73,42 @@ export default function HomeScreen({
 
   const effectiveEvents = onCreateEvent ? events : localEvents;
   const effectiveBookmarks = onToggleBookmark ? bookmarkedIds : localBookmarks;
+  const headerCityLabel =
+    selectedCity === 'All Locations' && (gpsCityLabel || detectedCity)
+      ? gpsCityLabel || detectedCity
+      : selectedCity;
+
+  const handleUseCurrentGps = async () => {
+    setIsLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        alert('Vui lòng cấp quyền Vị trí để cập nhật GPS hiện tại.');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const places = await Location.reverseGeocodeAsync({
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+      });
+      const place = places?.[0];
+      const cityText =
+        [place?.district || place?.subregion, place?.city || place?.region]
+          .filter(Boolean)
+          .join(', ') ||
+        `${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}`;
+      setGpsCityLabel(cityText);
+      setSelectedCity('All Locations');
+      if (onDetectedCity) onDetectedCity(cityText);
+      setIsCityPickerOpen(false);
+    } catch {
+      alert('Không thể lấy vị trí GPS lúc này.');
+    } finally {
+      setIsLocating(false);
+    }
+  };
 
   const handleToggleBookmark = (id) => {
     if (onToggleBookmark) {
@@ -248,7 +289,9 @@ export default function HomeScreen({
                     <Text style={styles.locationLabel}>Current Location</Text>
                     <Feather name="chevron-down" size={14} color="#D2D6FF" />
                   </View>
-                  <Text style={styles.locationCity}>{selectedCity}</Text>
+                  <Text style={styles.locationCity} numberOfLines={1}>
+                    {headerCityLabel}
+                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -610,6 +653,18 @@ export default function HomeScreen({
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Chọn khu vực</Text>
+            <TouchableOpacity
+              style={[styles.modalOptionRow, { backgroundColor: '#EEF0FF', marginBottom: 8 }]}
+              onPress={handleUseCurrentGps}
+              disabled={isLocating}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="locate" size={18} color="#5669FF" />
+                <Text style={[styles.modalOptionText, { color: '#5669FF', fontWeight: '700' }]}>
+                  {isLocating ? 'Đang lấy GPS...' : 'Cập nhật vị trí GPS hiện tại'}
+                </Text>
+              </View>
+            </TouchableOpacity>
             {availableCities.map((city) => {
               const active = selectedCity === city;
               return (

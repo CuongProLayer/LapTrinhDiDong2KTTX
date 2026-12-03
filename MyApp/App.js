@@ -29,6 +29,7 @@ export default function App() {
   const [events, setEvents] = useState(initialEventsData);
   const [selectedEvent, setSelectedEvent] = useState(initialEventsData[0]);
   const [bookmarkedIds, setBookmarkedIds] = useState(['1', '2']);
+  const [detectedCity, setDetectedCity] = useState('');
   const [userProfile, setUserProfile] = useState({
     name: 'Ashfak Sayem',
     bio: 'Enjoy your favorite dishes and a lovely time with your friends and family. Food from local food trucks will be available for purchase.',
@@ -151,6 +152,8 @@ export default function App() {
             onToggleBookmark={handleToggleBookmark}
             onCreateEvent={handleCreateEvent}
             userProfile={userProfile}
+            detectedCity={detectedCity}
+            onDetectedCity={setDetectedCity}
             onUpgradePro={() =>
               setUserProfile((prev) => ({ ...prev, isPro: true }))
             }
@@ -210,6 +213,7 @@ export default function App() {
             events={events}
             bookmarkedIds={bookmarkedIds}
             onToggleBookmark={handleToggleBookmark}
+            onDetectedCity={setDetectedCity}
             onBack={() => goBack('home')}
             onSelectEvent={handleSelectEvent}
           />
@@ -325,6 +329,8 @@ export default function App() {
             onToggleBookmark={handleToggleBookmark}
             onCreateEvent={handleCreateEvent}
             userProfile={userProfile}
+            detectedCity={detectedCity}
+            onDetectedCity={setDetectedCity}
             onUpgradePro={() =>
               setUserProfile((prev) => ({ ...prev, isPro: true }))
             }
@@ -351,6 +357,8 @@ export default function App() {
             onToggleBookmark={handleToggleBookmark}
             onCreateEvent={handleCreateEvent}
             userProfile={userProfile}
+            detectedCity={detectedCity}
+            onDetectedCity={setDetectedCity}
             onUpgradePro={() =>
               setUserProfile((prev) => ({ ...prev, isPro: true }))
             }

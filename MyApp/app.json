@@ -20,7 +20,13 @@
     },
     "plugins": [
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Cho phép EventHub truy cập vị trí của bạn để hiển thị bản đồ và sự kiện gần bạn."
+        }
+      ]
     ]
   }
 }
