@@ -19,62 +19,26 @@ import {
   SneakersThumb,
   GalaMusicThumb,
 } from '../components/EventThumbnails';
-
-const allEventsList = [
-  {
-    id: '1',
-    date: 'Wed, Apr 28 • 5:30 PM',
-    title: "Jo Malone London's Mother's Day Presents",
-    location: 'Radius Gallery - Santa Cruz, CA',
-    type: 'mothersday',
-  },
-  {
-    id: '2',
-    date: 'Sat, May 1 • 2:00 PM',
-    title: 'A Virtual Evening of Smooth Jazz',
-    location: 'Lot 13 - Oakland, CA',
-    type: 'jazz',
-  },
-  {
-    id: '3',
-    date: 'Sat, Apr 24 • 1:30 PM',
-    title: "Women's Leadership Conference 2021",
-    location: '53 Bush St - San Francisco, CA',
-    type: 'leadership',
-  },
-  {
-    id: '4',
-    date: 'Fri, Apr 23 • 6:00 PM',
-    title: 'International Kids Safe Parents Night Out',
-    location: 'Lot 13 - Oakland, CA',
-    type: 'kids',
-  },
-  {
-    id: '5',
-    date: 'Mon, Jun 21 • 10:00 PM',
-    title: 'Collectivity Plays the Music of Jimi',
-    location: 'Longboard Margarita Bar',
-    type: 'sneakers',
-  },
-  {
-    id: '6',
-    date: 'Sun, Apr 25 • 10:15 AM',
-    title: 'International Gala Music Festival',
-    location: '36 Guild Street London, UK',
-    type: 'gala',
-  },
-];
+import { initialEventsData } from '../data/eventsData';
 
 export default function EventsScreen({
   onBack,
   onSelectEvent,
   onNavigateToSearch,
+  events = initialEventsData,
+  bookmarkedIds = ['1', '2'],
   initialTab = 'upcoming',
+  initialBookmarkedOnly = false,
   forceEmptyState = false,
 }) {
   const [activeTab, setActiveTab] = useState(
     forceEmptyState ? 'past' : initialTab
   );
+  const [bookmarkedOnly, setBookmarkedOnly] = useState(initialBookmarkedOnly);
+
+  const displayedEvents = bookmarkedOnly
+    ? events.filter((ev) => bookmarkedIds.includes(ev.id))
+    : events;
 
   const renderThumbnail = (type) => {
     switch (type) {
@@ -95,7 +59,8 @@ export default function EventsScreen({
     }
   };
 
-  const isShowingEmpty = activeTab === 'past' || forceEmptyState;
+  const isShowingEmpty =
+    activeTab === 'past' || forceEmptyState || displayedEvents.length === 0;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -107,7 +72,9 @@ export default function EventsScreen({
             <TouchableOpacity onPress={onBack} activeOpacity={0.7} style={styles.backBtn}>
               <Feather name="arrow-left" size={24} color="#120D26" />
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>Events</Text>
+            <Text style={styles.headerTitle}>
+              {bookmarkedOnly ? 'Bookmarked' : 'Events'}
+            </Text>
           </View>
 
           <View style={styles.headerRight}>
@@ -120,8 +87,16 @@ export default function EventsScreen({
                 <Feather name="search" size={21} color="#120D26" />
               </TouchableOpacity>
             )}
-            <TouchableOpacity activeOpacity={0.7} style={styles.headerIconBtn}>
-              <Feather name="more-vertical" size={21} color="#120D26" />
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.headerIconBtn}
+              onPress={() => setBookmarkedOnly((prev) => !prev)}
+            >
+              <Ionicons
+                name={bookmarkedOnly ? 'bookmark' : 'bookmark-outline'}
+                size={21}
+                color={bookmarkedOnly ? '#5669FF' : '#120D26'}
+              />
             </TouchableOpacity>
           </View>
         </View>
@@ -175,15 +150,22 @@ export default function EventsScreen({
               <EmptyEventsIllustration size={220} />
             </View>
 
-            <Text style={styles.emptyTitle}>No Upcoming Event</Text>
+            <Text style={styles.emptyTitle}>
+              {bookmarkedOnly ? 'No Bookmarked Event' : 'No Upcoming Event'}
+            </Text>
             <Text style={styles.emptySubtitle}>
-              Lorem ipsum dolor sit amet, consectetur
+              {bookmarkedOnly
+                ? 'Nhấn biểu tượng lưu trên sự kiện để xem lại tại đây'
+                : 'Không có sự kiện nào trong mục này'}
             </Text>
 
             <TouchableOpacity
               style={styles.exploreBtn}
               activeOpacity={0.85}
-              onPress={() => setActiveTab('upcoming')}
+              onPress={() => {
+                setBookmarkedOnly(false);
+                setActiveTab('upcoming');
+              }}
             >
               <Text style={styles.exploreBtnText}>EXPLORE EVENTS</Text>
               <View style={styles.exploreArrowCircle}>
@@ -197,7 +179,7 @@ export default function EventsScreen({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContainer}
           >
-            {allEventsList.map((item) => (
+            {displayedEvents.map((item) => (
               <TouchableOpacity
                 key={item.id}
                 style={styles.eventCard}
@@ -211,14 +193,14 @@ export default function EventsScreen({
 
                 {/* Right Event Info */}
                 <View style={styles.cardInfo}>
-                  <Text style={styles.cardDate}>{item.date}</Text>
+                  <Text style={styles.cardDate}>{item.shortDate || item.date}</Text>
                   <Text style={styles.cardTitle} numberOfLines={2}>
                     {item.title}
                   </Text>
                   <View style={styles.cardLocRow}>
                     <Feather name="map-pin" size={12} color="#747688" style={{ marginRight: 4 }} />
                     <Text style={styles.cardLocText} numberOfLines={1}>
-                      {item.location}
+                      {item.address || item.location}
                     </Text>
                   </View>
                 </View>

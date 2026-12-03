@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,11 +10,15 @@ import {
   Animated,
   Dimensions,
   Platform,
+  Modal,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import DrawerMenu from '../components/DrawerMenu';
 import InviteIllustration from '../components/InviteIllustration';
+import FilterModal from '../components/FilterModal';
+import { initialEventsData, availableCities } from '../data/eventsData';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -32,14 +36,101 @@ export default function HomeScreen({
   onNavigateToSearch,
   onNavigateToMap,
   onNavigateToEvents,
+  onNavigateToBookmarkedEvents,
   onNavigateToProfile,
   onNavigateToNotifications,
   onNavigateToInvite,
+  events = initialEventsData,
+  bookmarkedIds = ['1', '2'],
+  onToggleBookmark,
+  onCreateEvent,
+  userProfile = { name: 'Ashfak Sayem', isPro: false },
+  onUpgradePro,
 }) {
-  const [activeCategory, setActiveCategory] = useState('sports');
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [selectedCity, setSelectedCity] = useState('All Locations');
   const [activeTab, setActiveTab] = useState('explore');
   const [isDrawerOpen, setIsDrawerOpen] = useState(initialDrawerOpen);
   const [selectedDrawerItem, setSelectedDrawerItem] = useState('profile');
+  const [isCityPickerOpen, setIsCityPickerOpen] = useState(false);
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [infoModal, setInfoModal] = useState(null);
+  const [pushEnabled, setPushEnabled] = useState(true);
+  const [locationEnabled, setLocationEnabled] = useState(true);
+  const [priceFilter, setPriceFilter] = useState(null);
+  const [newTitle, setNewTitle] = useState('');
+  const [newLocation, setNewLocation] = useState('');
+  const [newPrice, setNewPrice] = useState('50');
+  const [newCategory, setNewCategory] = useState('music');
+  const [localEvents, setLocalEvents] = useState(events);
+  const [localBookmarks, setLocalBookmarks] = useState(bookmarkedIds);
+
+  const effectiveEvents = onCreateEvent ? events : localEvents;
+  const effectiveBookmarks = onToggleBookmark ? bookmarkedIds : localBookmarks;
+
+  const handleToggleBookmark = (id) => {
+    if (onToggleBookmark) {
+      onToggleBookmark(id);
+    } else {
+      setLocalBookmarks((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      );
+    }
+  };
+
+  const filteredEvents = useMemo(() => {
+    return effectiveEvents.filter((ev) => {
+      const catOk = activeCategory === 'all' || ev.category === activeCategory;
+      const cityOk =
+        selectedCity === 'All Locations' ||
+        ev.city === selectedCity ||
+        ev.address?.includes(selectedCity);
+      const priceOk =
+        !priceFilter ||
+        ((ev.price ?? 50) >= priceFilter.min && (ev.price ?? 50) <= priceFilter.max);
+      return catOk && cityOk && priceOk;
+    });
+  }, [effectiveEvents, activeCategory, selectedCity, priceFilter]);
+
+  const handleSaveNewEvent = () => {
+    const cleanTitle = newTitle.trim();
+    if (!cleanTitle) {
+      alert('Vui lòng nhập tên sự kiện!');
+      return;
+    }
+    const created = {
+      id: String(Date.now()),
+      title: cleanTitle,
+      date: '20 June, 2026',
+      shortDate: 'Sat, Jun 20 • 7:00 PM',
+      time: 'Saturday, 7:00PM - 10:00PM',
+      dateDay: '20',
+      dateMonth: 'JUNE',
+      location: newLocation.trim() || 'Central Hall',
+      address: `${newLocation.trim() || 'Central Hall'} - ${
+        selectedCity === 'All Locations' ? 'New York, USA' : selectedCity
+      }`,
+      city: selectedCity === 'All Locations' ? 'New York, USA' : selectedCity,
+      category: newCategory,
+      type: newCategory === 'art' ? 'mothersday' : newCategory === 'sports' ? 'sneakers' : 'gala',
+      price: Math.max(0, parseInt(newPrice, 10) || 50),
+      attendees: 1,
+      organizer: userProfile.name || 'Ashfak Sayem',
+      description: `Sự kiện ${cleanTitle} vừa được tạo mới trên EventHub.`,
+      pin: { x: 165, y: 245, color: '#5669FF', iconType: newCategory },
+    };
+    if (onCreateEvent) {
+      onCreateEvent(created);
+    } else {
+      setLocalEvents((prev) => [created, ...prev]);
+    }
+    setNewTitle('');
+    setNewLocation('');
+    setNewPrice('50');
+    setIsCreateModalOpen(false);
+    alert('Đã tạo sự kiện mới thành công!');
+  };
 
   // Animation values for 3D Drawer Effect
   const drawerAnim = useRef(new Animated.Value(initialDrawerOpen ? 1 : 0)).current;
@@ -82,14 +173,33 @@ export default function HomeScreen({
       <View style={styles.drawerWrapper}>
         <DrawerMenu
           activeItem={selectedDrawerItem}
+          userName={userProfile.name}
+          isPro={userProfile.isPro}
+          bookmarkCount={effectiveBookmarks.length}
           onSelectItem={(itemId) => {
             setSelectedDrawerItem(itemId);
             toggleDrawer();
             if (itemId === 'profile' && onNavigateToProfile) {
               onNavigateToProfile();
+            } else if (itemId === 'messages' && onNavigateToNotifications) {
+              onNavigateToNotifications();
+            } else if (itemId === 'calendar' && onNavigateToEvents) {
+              onNavigateToEvents();
+            } else if (itemId === 'bookmark') {
+              if (onNavigateToBookmarkedEvents) {
+                onNavigateToBookmarkedEvents();
+              } else if (onNavigateToEvents) {
+                onNavigateToEvents();
+              }
+            } else if (itemId === 'contact' || itemId === 'settings' || itemId === 'faq') {
+              setInfoModal(itemId);
             }
           }}
           onSignOut={onSignOut}
+          onUpgradePro={() => {
+            toggleDrawer();
+            setInfoModal('pro');
+          }}
         />
       </View>
 
@@ -129,13 +239,17 @@ export default function HomeScreen({
                   <Feather name="menu" size={24} color="#FFFFFF" />
                 </TouchableOpacity>
 
-                <View style={styles.locationContainer}>
+                <TouchableOpacity
+                  style={styles.locationContainer}
+                  activeOpacity={0.8}
+                  onPress={() => setIsCityPickerOpen(true)}
+                >
                   <View style={styles.locationDropdownRow}>
                     <Text style={styles.locationLabel}>Current Location</Text>
                     <Feather name="chevron-down" size={14} color="#D2D6FF" />
                   </View>
-                  <Text style={styles.locationCity}>New York, USA</Text>
-                </View>
+                  <Text style={styles.locationCity}>{selectedCity}</Text>
+                </TouchableOpacity>
 
                 <TouchableOpacity
                   style={styles.bellBtn}
@@ -164,7 +278,7 @@ export default function HomeScreen({
                 <TouchableOpacity
                   style={styles.filterBtn}
                   activeOpacity={0.85}
-                  onPress={onNavigateToSearch}
+                  onPress={() => setIsFilterModalOpen(true)}
                 >
                   <View style={styles.filterIconCircle}>
                     <Ionicons name="options" size={14} color="#5669FF" />
@@ -186,7 +300,9 @@ export default function HomeScreen({
                   return (
                     <TouchableOpacity
                       key={cat.id}
-                      onPress={() => setActiveCategory(cat.id)}
+                      onPress={() =>
+                        setActiveCategory((prev) => (prev === cat.id ? 'all' : cat.id))
+                      }
                       activeOpacity={0.8}
                       style={[
                         styles.categoryChip,
@@ -205,7 +321,10 @@ export default function HomeScreen({
 
           {/* Section: Upcoming Events */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Upcoming Events</Text>
+            <Text style={styles.sectionTitle}>
+              Upcoming Events
+              {activeCategory !== 'all' ? ` (${activeCategory})` : ''}
+            </Text>
             <TouchableOpacity
               style={styles.seeAllBtn}
               activeOpacity={0.7}
@@ -221,115 +340,102 @@ export default function HomeScreen({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.eventsScroll}
           >
-            {/* Event Card 1 */}
-            <TouchableOpacity
-              onPress={onSelectEvent}
-              activeOpacity={0.9}
-              style={styles.eventCard}
-            >
-              <View style={styles.eventImageWrap}>
-                <Image
-                  source={require('../../assets/concert.jpg')}
-                  style={styles.eventCardImg}
-                  resizeMode="cover"
-                />
-
-                {/* Date Badge */}
-                <View style={styles.dateBadge}>
-                  <Text style={styles.dateDay}>10</Text>
-                  <Text style={styles.dateMonth}>JUNE</Text>
-                </View>
-
-                {/* Bookmark Button */}
-                <View style={styles.cardBookmark}>
-                  <Ionicons name="bookmark" size={14} color="#EB5757" />
-                </View>
-              </View>
-
-              <Text style={styles.cardTitle} numberOfLines={1}>
-                International Band Music Concert
-              </Text>
-
-              {/* Attendees Row */}
-              <View style={styles.attendeesRow}>
-                <Image
-                  source={require('../../assets/user_avatar.png')}
-                  style={[styles.smallAvatar, { zIndex: 3 }]}
-                />
-                <Image
-                  source={{
-                    uri: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100',
-                  }}
-                  style={[styles.smallAvatar, { marginLeft: -8, zIndex: 2 }]}
-                />
-                <Image
-                  source={{
-                    uri: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100',
-                  }}
-                  style={[styles.smallAvatar, { marginLeft: -8, zIndex: 1 }]}
-                />
-                <Text style={styles.goingNumber}>+20 Going</Text>
-              </View>
-
-              {/* Location */}
-              <View style={styles.cardLocationRow}>
-                <Feather name="map-pin" size={13} color="#747688" />
-                <Text style={styles.cardLocationText} numberOfLines={1}>
-                  36 Guild Street London, UK
+            {filteredEvents.length === 0 ? (
+              <View style={styles.emptyFilterCard}>
+                <Text style={styles.emptyFilterText}>
+                  Không có sự kiện khớp bộ lọc hiện tại.
                 </Text>
-              </View>
-            </TouchableOpacity>
-
-            {/* Event Card 2 */}
-            <TouchableOpacity
-              onPress={onSelectEvent}
-              activeOpacity={0.9}
-              style={styles.eventCard}
-            >
-              <View style={[styles.eventImageWrap, { backgroundColor: '#E2F2FD' }]}>
-                <Image
-                  source={{
-                    uri: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400',
+                <TouchableOpacity
+                  style={styles.clearFilterBtn}
+                  onPress={() => {
+                    setActiveCategory('all');
+                    setSelectedCity('All Locations');
+                    setPriceFilter(null);
                   }}
-                  style={styles.eventCardImg}
-                  resizeMode="cover"
-                />
-
-                <View style={styles.dateBadge}>
-                  <Text style={styles.dateDay}>10</Text>
-                  <Text style={styles.dateMonth}>JUNE</Text>
-                </View>
-
-                <View style={styles.cardBookmark}>
-                  <Ionicons name="bookmark" size={14} color="#EB5757" />
-                </View>
+                >
+                  <Text style={styles.clearFilterText}>Đặt lại bộ lọc</Text>
+                </TouchableOpacity>
               </View>
+            ) : (
+              filteredEvents.map((ev, index) => {
+                const isSaved = effectiveBookmarks.includes(ev.id);
+                const imgSource =
+                  index % 2 === 0
+                    ? require('../../assets/concert.jpg')
+                    : {
+                        uri: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400',
+                      };
+                return (
+                  <TouchableOpacity
+                    key={ev.id}
+                    onPress={() => onSelectEvent && onSelectEvent(ev)}
+                    activeOpacity={0.9}
+                    style={styles.eventCard}
+                  >
+                    <View style={styles.eventImageWrap}>
+                      <Image
+                        source={imgSource}
+                        style={styles.eventCardImg}
+                        resizeMode="cover"
+                      />
 
-              <Text style={styles.cardTitle} numberOfLines={1}>
-                Jo Malone London’s Mother’s Day...
-              </Text>
+                      {/* Date Badge */}
+                      <View style={styles.dateBadge}>
+                        <Text style={styles.dateDay}>{ev.dateDay || '10'}</Text>
+                        <Text style={styles.dateMonth}>{ev.dateMonth || 'JUNE'}</Text>
+                      </View>
 
-              <View style={styles.attendeesRow}>
-                <Image
-                  source={require('../../assets/user_avatar.png')}
-                  style={[styles.smallAvatar, { zIndex: 3 }]}
-                />
-                <Image
-                  source={{
-                    uri: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100',
-                  }}
-                  style={[styles.smallAvatar, { marginLeft: -8, zIndex: 2 }]}
-                />
-                <Text style={styles.goingNumber}>+20 Going</Text>
-              </View>
+                      {/* Interactive Bookmark Button */}
+                      <TouchableOpacity
+                        style={styles.cardBookmark}
+                        activeOpacity={0.8}
+                        onPress={() => handleToggleBookmark(ev.id)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons
+                          name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                          size={15}
+                          color="#EB5757"
+                        />
+                      </TouchableOpacity>
+                    </View>
 
-              <View style={styles.cardLocationRow}>
-                <Feather name="map-pin" size={13} color="#747688" />
-                <Text style={styles.cardLocationText} numberOfLines={1}>
-                  Radius Gallery London, UK
-                </Text>
-              </View>
-            </TouchableOpacity>
+                    <Text style={styles.cardTitle} numberOfLines={1}>
+                      {ev.title}
+                    </Text>
+
+                    {/* Attendees Row */}
+                    <View style={styles.attendeesRow}>
+                      <Image
+                        source={require('../../assets/user_avatar.png')}
+                        style={[styles.smallAvatar, { zIndex: 3 }]}
+                      />
+                      <Image
+                        source={{
+                          uri: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100',
+                        }}
+                        style={[styles.smallAvatar, { marginLeft: -8, zIndex: 2 }]}
+                      />
+                      <Image
+                        source={{
+                          uri: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100',
+                        }}
+                        style={[styles.smallAvatar, { marginLeft: -8, zIndex: 1 }]}
+                      />
+                      <Text style={styles.goingNumber}>+{ev.attendees || 20} Going</Text>
+                    </View>
+
+                    {/* Location */}
+                    <View style={styles.cardLocationRow}>
+                      <Feather name="map-pin" size={13} color="#747688" />
+                      <Text style={styles.cardLocationText} numberOfLines={1}>
+                        {ev.address || ev.location}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })
+            )}
           </ScrollView>
 
           {/* Section: Invite Your Friends Banner */}
@@ -354,33 +460,46 @@ export default function HomeScreen({
           {/* Section: Nearby You */}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Nearby You</Text>
-            <TouchableOpacity style={styles.seeAllBtn}>
+            <TouchableOpacity
+              style={styles.seeAllBtn}
+              activeOpacity={0.7}
+              onPress={onNavigateToEvents}
+            >
               <Text style={styles.seeAllText}>See All</Text>
               <Feather name="play" size={10} color="#747688" style={{ marginLeft: 3 }} />
             </TouchableOpacity>
           </View>
 
-          {/* Nearby preview card */}
-          <TouchableOpacity
-            onPress={onSelectEvent}
-            activeOpacity={0.9}
-            style={styles.nearbyCard}
-          >
-            <Image
-              source={require('../../assets/concert.jpg')}
-              style={styles.nearbyImg}
-            />
-            <View style={styles.nearbyContent}>
-              <Text style={styles.nearbyDate}>1st May- Sat -2:00 PM</Text>
-              <Text style={styles.nearbyTitle} numberOfLines={1}>
-                A Virtual Evening of Smooth Jazz
-              </Text>
-              <View style={styles.cardLocationRow}>
-                <Feather name="map-pin" size={12} color="#747688" />
-                <Text style={styles.cardLocationText}>Lot 13 - Oakland, CA</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
+          {/* Nearby preview cards */}
+          {(filteredEvents.length > 0 ? filteredEvents.slice(0, 2) : effectiveEvents.slice(0, 1)).map(
+            (nearbyEv) => (
+              <TouchableOpacity
+                key={`nearby-${nearbyEv.id}`}
+                onPress={() => onSelectEvent && onSelectEvent(nearbyEv)}
+                activeOpacity={0.9}
+                style={styles.nearbyCard}
+              >
+                <Image
+                  source={require('../../assets/concert.jpg')}
+                  style={styles.nearbyImg}
+                />
+                <View style={styles.nearbyContent}>
+                  <Text style={styles.nearbyDate}>
+                    {nearbyEv.shortDate || nearbyEv.date}
+                  </Text>
+                  <Text style={styles.nearbyTitle} numberOfLines={1}>
+                    {nearbyEv.title}
+                  </Text>
+                  <View style={styles.cardLocationRow}>
+                    <Feather name="map-pin" size={12} color="#747688" />
+                    <Text style={styles.cardLocationText} numberOfLines={1}>
+                      {nearbyEv.address || nearbyEv.location}
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            )
+          )}
         </ScrollView>
 
         {/* Bottom Tab Bar */}
@@ -427,7 +546,11 @@ export default function HomeScreen({
           </TouchableOpacity>
 
           {/* Center Floating Plus Button */}
-          <TouchableOpacity activeOpacity={0.85} style={styles.centerPlusBtn}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={styles.centerPlusBtn}
+            onPress={() => setIsCreateModalOpen(true)}
+          >
             <Feather name="plus" size={24} color="#FFFFFF" />
           </TouchableOpacity>
 
@@ -476,6 +599,226 @@ export default function HomeScreen({
           </TouchableOpacity>
         </View>
       </Animated.View>
+
+      {/* City Picker Modal */}
+      <Modal
+        visible={isCityPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsCityPickerOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Chọn khu vực</Text>
+            {availableCities.map((city) => {
+              const active = selectedCity === city;
+              return (
+                <TouchableOpacity
+                  key={city}
+                  style={[styles.modalOptionRow, active && styles.modalOptionRowActive]}
+                  onPress={() => {
+                    setSelectedCity(city);
+                    setIsCityPickerOpen(false);
+                  }}
+                >
+                  <Text style={[styles.modalOptionText, active && styles.modalOptionTextActive]}>
+                    {city}
+                  </Text>
+                  {active && <Feather name="check" size={18} color="#5669FF" />}
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setIsCityPickerOpen(false)}
+            >
+              <Text style={styles.modalCloseText}>Đóng</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Home Filter Modal */}
+      <Modal
+        visible={isFilterModalOpen}
+        animationType="slide"
+        onRequestClose={() => setIsFilterModalOpen(false)}
+      >
+        <FilterModal
+          onClose={() => setIsFilterModalOpen(false)}
+          onReset={() => {
+            setActiveCategory('all');
+            setSelectedCity('All Locations');
+            setPriceFilter(null);
+          }}
+          onApply={(filters) => {
+            if (filters.category) {
+              setActiveCategory(filters.category === 'party' ? 'food' : filters.category);
+            }
+            if (filters.location) {
+              setSelectedCity(filters.location);
+            }
+            if (filters.priceRange) {
+              setPriceFilter(filters.priceRange);
+            }
+            setIsFilterModalOpen(false);
+          }}
+        />
+      </Modal>
+
+      {/* Create New Event Modal */}
+      <Modal
+        visible={isCreateModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setIsCreateModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Tạo sự kiện mới</Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Tên sự kiện (vd: Acoustic Night)"
+              placeholderTextColor="#9CA3AF"
+              value={newTitle}
+              onChangeText={setNewTitle}
+            />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Địa điểm (vd: District 1, HCMC)"
+              placeholderTextColor="#9CA3AF"
+              value={newLocation}
+              onChangeText={setNewLocation}
+            />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Giá vé ($)"
+              placeholderTextColor="#9CA3AF"
+              keyboardType="numeric"
+              value={newPrice}
+              onChangeText={setNewPrice}
+            />
+            <View style={styles.modalCatRow}>
+              {categories.map((cat) => {
+                const selected = newCategory === cat.id;
+                return (
+                  <TouchableOpacity
+                    key={cat.id}
+                    onPress={() => setNewCategory(cat.id)}
+                    style={[
+                      styles.modalCatChip,
+                      selected && { backgroundColor: cat.color, borderColor: cat.color },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.modalCatText,
+                        selected && { color: '#FFFFFF' },
+                      ]}
+                    >
+                      {cat.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setIsCreateModalOpen(false)}
+              >
+                <Text style={styles.modalCancelText}>Huỷ</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalPrimaryBtn}
+                onPress={handleSaveNewEvent}
+              >
+                <Text style={styles.modalPrimaryText}>Tạo sự kiện</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Drawer Functional Modals (Settings / Contact / FAQ / Upgrade Pro) */}
+      <Modal
+        visible={!!infoModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInfoModal(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            {infoModal === 'settings' && (
+              <>
+                <Text style={styles.modalTitle}>Settings</Text>
+                <View style={styles.settingRow}>
+                  <Text style={styles.settingLabel}>Thông báo sự kiện mới</Text>
+                  <Switch
+                    value={pushEnabled}
+                    onValueChange={setPushEnabled}
+                    trackColor={{ false: '#E0E0E0', true: '#5669FF' }}
+                  />
+                </View>
+                <View style={styles.settingRow}>
+                  <Text style={styles.settingLabel}>Định vị sự kiện gần bạn</Text>
+                  <Switch
+                    value={locationEnabled}
+                    onValueChange={setLocationEnabled}
+                    trackColor={{ false: '#E0E0E0', true: '#5669FF' }}
+                  />
+                </View>
+              </>
+            )}
+            {infoModal === 'contact' && (
+              <>
+                <Text style={styles.modalTitle}>Contact Us</Text>
+                <Text style={styles.infoBodyText}>
+                  Email hỗ trợ: support@eventhub.demo{'\n'}
+                  Hotline: 1900 6868 (8:00 - 21:00){'\n'}
+                  Địa chỉ: 36 Guild Street, London
+                </Text>
+              </>
+            )}
+            {infoModal === 'faq' && (
+              <>
+                <Text style={styles.modalTitle}>Helps & FAQs</Text>
+                <Text style={styles.infoBodyText}>
+                  • Làm sao đặt vé? Chọn sự kiện → bấm BUY TICKET.{'\n'}
+                  • Làm sao lưu sự kiện? Bấm biểu tượng Bookmark ở góc thẻ.{'\n'}
+                  • Làm sao lọc theo danh mục? Chọn Sports/Music/Food/Art hoặc bấm Filters.
+                </Text>
+              </>
+            )}
+            {infoModal === 'pro' && (
+              <>
+                <Text style={styles.modalTitle}>EventHub Pro</Text>
+                <Text style={styles.infoBodyText}>
+                  Mở khoá ưu đãi giảm 20% mọi vé sự kiện, đặt chỗ VIP và thông báo sớm.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.modalPrimaryBtn, { marginBottom: 10, width: '100%' }]}
+                  onPress={() => {
+                    if (onUpgradePro) onUpgradePro();
+                    setInfoModal(null);
+                    alert('Đã kích hoạt tài khoản EventHub Pro!');
+                  }}
+                >
+                  <Text style={styles.modalPrimaryText}>
+                    {userProfile.isPro ? 'Đang sử dụng Pro' : 'Kích hoạt Pro miễn phí'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setInfoModal(null)}
+            >
+              <Text style={styles.modalCloseText}>Đóng</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -886,5 +1229,155 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 8,
     elevation: 8,
+  },
+  emptyFilterCard: {
+    width: SCREEN_WIDTH - 40,
+    backgroundColor: '#F8F9FF',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  emptyFilterText: {
+    fontSize: 13,
+    color: '#747688',
+    marginBottom: 10,
+  },
+  clearFilterBtn: {
+    backgroundColor: '#5669FF',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  clearFilterText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 13, 38, 0.45)',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#120D26',
+    marginBottom: 14,
+  },
+  modalOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    marginBottom: 4,
+  },
+  modalOptionRowActive: {
+    backgroundColor: '#F0F2FF',
+  },
+  modalOptionText: {
+    fontSize: 14,
+    color: '#3C3E56',
+    fontWeight: '500',
+  },
+  modalOptionTextActive: {
+    color: '#5669FF',
+    fontWeight: '700',
+  },
+  modalCloseBtn: {
+    marginTop: 10,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: '#F4F5F8',
+    alignItems: 'center',
+  },
+  modalCloseText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#3C3E56',
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: '#E4DFDF',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: '#120D26',
+    marginBottom: 10,
+  },
+  modalCatRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 14,
+  },
+  modalCatChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E4DFDF',
+  },
+  modalCatText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#747688',
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#F4F5F8',
+    alignItems: 'center',
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#747688',
+  },
+  modalPrimaryBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#5669FF',
+    alignItems: 'center',
+  },
+  modalPrimaryText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  settingLabel: {
+    fontSize: 14,
+    color: '#120D26',
+    fontWeight: '500',
+  },
+  infoBodyText: {
+    fontSize: 14,
+    lineHeight: 22,
+    color: '#484D70',
+    marginBottom: 10,
   },
 });

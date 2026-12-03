@@ -1,6 +1,17 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import React, { useState, useRef } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Animated,
+  PanResponder,
+  Dimensions,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const screens = [
   { id: 'splash', label: '1. Splash' },
@@ -31,10 +42,48 @@ const screens = [
 
 export default function DemoSwitcher({ currentScreen, onSelectScreen }) {
   const [isOpen, setIsOpen] = useState(false);
+  const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const currentOffset = useRef({ x: 0, y: 0 });
 
-  return (
-    <View style={styles.wrapper}>
-      {isOpen ? (
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        pan.setOffset(currentOffset.current);
+        pan.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], {
+        useNativeDriver: false,
+      }),
+      onPanResponderRelease: (_, gestureState) => {
+        pan.flattenOffset();
+        const nextX = Math.max(
+          -(SCREEN_WIDTH - 140),
+          Math.min(0, currentOffset.current.x + gestureState.dx)
+        );
+        const nextY = Math.max(
+          -(SCREEN_HEIGHT - 180),
+          Math.min(70, currentOffset.current.y + gestureState.dy)
+        );
+        currentOffset.current = { x: nextX, y: nextY };
+        pan.setValue({ x: nextX, y: nextY });
+
+        if (Math.abs(gestureState.dx) < 6 && Math.abs(gestureState.dy) < 6) {
+          setIsOpen(true);
+        }
+      },
+    })
+  ).current;
+
+  if (isOpen) {
+    return (
+      <View style={styles.overlayWrapper}>
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={() => setIsOpen(false)}
+        />
         <View style={styles.panel}>
           <View style={styles.panelHeader}>
             <View style={styles.titleContainer}>
@@ -81,40 +130,53 @@ export default function DemoSwitcher({ currentScreen, onSelectScreen }) {
             })}
           </ScrollView>
         </View>
-      ) : (
-        <TouchableOpacity
-          onPress={() => setIsOpen(true)}
-          activeOpacity={0.85}
-          style={styles.floatingTrigger}
-        >
-          <View style={styles.badgeCircle}>
-            <Text style={styles.badgeNumber}>24</Text>
-          </View>
-          <Feather name="layers" size={14} color="#FFFFFF" />
-          <Text style={styles.triggerText}>Xem cả 24 màn hình mẫu</Text>
-          <Feather name="chevron-down" size={14} color="#D0D5DD" style={{ marginLeft: 4 }} />
-        </TouchableOpacity>
-      )}
-    </View>
+      </View>
+    );
+  }
+
+  return (
+    <Animated.View
+      {...panResponder.panHandlers}
+      style={[
+        styles.floatingAnchor,
+        { transform: [{ translateX: pan.x }, { translateY: pan.y }] },
+      ]}
+    >
+      <View style={styles.floatingTrigger}>
+        <View style={styles.badgeCircle}>
+          <Text style={styles.badgeNumber}>24</Text>
+        </View>
+        <Feather name="layers" size={13} color="#FFFFFF" />
+        <Text style={styles.triggerText}>Màn hình</Text>
+      </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    position: 'absolute',
-    top: 48,
-    left: 16,
-    right: 16,
+  overlayWrapper: {
+    ...StyleSheet.absoluteFillObject,
     zIndex: 9999,
-    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(18, 13, 38, 0.35)',
+  },
+  floatingAnchor: {
+    position: 'absolute',
+    bottom: 94,
+    right: 14,
+    zIndex: 9999,
   },
   floatingTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(18, 13, 38, 0.92)',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 24,
+    backgroundColor: 'rgba(18, 13, 38, 0.88)',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
@@ -123,12 +185,12 @@ const styles = StyleSheet.create({
   },
   badgeCircle: {
     backgroundColor: '#5669FF',
-    borderRadius: 10,
-    width: 20,
-    height: 20,
+    borderRadius: 9,
+    width: 18,
+    height: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 8,
+    marginRight: 6,
   },
   badgeNumber: {
     color: '#FFFFFF',
@@ -137,9 +199,9 @@ const styles = StyleSheet.create({
   },
   triggerText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
-    marginLeft: 6,
+    marginLeft: 5,
   },
   panel: {
     width: '100%',

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Path, Rect, Text as SvgText, Circle, G } from 'react-native-svg';
-import { MothersDayThumb, JazzGuitarThumb, GalaMusicThumb } from '../components/EventThumbnails';
+import {
+  MothersDayThumb,
+  JazzGuitarThumb,
+  GalaMusicThumb,
+  LeadershipThumb,
+  KidsThumb,
+  SneakersThumb,
+} from '../components/EventThumbnails';
+import { initialEventsData } from '../data/eventsData';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -24,50 +32,103 @@ const categories = [
   { id: 'art', name: 'Art', color: '#46CDFB', icon: 'color-palette' },
 ];
 
-const mapPins = [
-  {
-    id: 'mothersday',
-    title: "Jo Malone London's Mother's Day Presents",
-    date: 'Wed, Apr 28 • 5:30 PM',
-    location: 'Radius Gallery - Santa Cruz, CA',
-    category: 'arts',
-    x: 230,
-    y: 220,
-    color: '#29D697',
-    iconType: 'food',
-  },
-  {
-    id: 'jazz',
-    title: 'A Virtual Evening of Smooth Jazz',
-    date: 'Sat, May 01 • 2:00 PM',
-    location: 'Acoustic Soundstage - Bellevue, WA',
-    category: 'music',
-    x: 130,
-    y: 180,
-    color: '#5669FF',
-    iconType: 'music',
-  },
-  {
-    id: 'sports',
-    title: 'Bellevue Marathon & Fitness Expo',
-    date: 'Sun, May 02 • 8:00 AM',
-    location: 'Downtown Park - Bellevue, WA',
-    category: 'sports',
-    x: 180,
-    y: 280,
-    color: '#F0635A',
-    iconType: 'sports',
-  },
-];
-
-export default function MapViewScreen({ onBack, onSelectEvent }) {
-  const [activeCategory, setActiveCategory] = useState('sports');
-  const [selectedPinId, setSelectedPinId] = useState('mothersday');
-  const [isBookmarked, setIsBookmarked] = useState(true);
+export default function MapViewScreen({
+  onBack,
+  onSelectEvent,
+  events = initialEventsData,
+  bookmarkedIds = ['1', '2'],
+  onToggleBookmark,
+}) {
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [selectedPinId, setSelectedPinId] = useState('2');
+  const [localBookmarks, setLocalBookmarks] = useState(bookmarkedIds);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const effectiveBookmarks = onToggleBookmark ? bookmarkedIds : localBookmarks;
+  const toggleBookmark = (id) => {
+    if (onToggleBookmark) {
+      onToggleBookmark(id);
+    } else {
+      setLocalBookmarks((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      );
+    }
+  };
+
+  const mapPins = useMemo(() => {
+    return events.map((ev, idx) => ({
+      ...ev,
+      date: ev.shortDate || ev.date,
+      location: ev.address || ev.location,
+      x: ev.pin?.x ?? 110 + ((idx * 55) % 160),
+      y: ev.pin?.y ?? 200 + ((idx * 45) % 150),
+      color:
+        ev.pin?.color ||
+        (ev.category === 'sports'
+          ? '#F0635A'
+          : ev.category === 'food'
+          ? '#29D697'
+          : ev.category === 'art'
+          ? '#46CDFB'
+          : '#5669FF'),
+      iconType: ev.pin?.iconType || ev.category || 'music',
+    }));
+  }, [events]);
+
+  const filteredPins = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return mapPins.filter((pin) => {
+      const catOk = activeCategory === 'all' || pin.category === activeCategory;
+      const qOk =
+        !q ||
+        pin.title.toLowerCase().includes(q) ||
+        pin.location.toLowerCase().includes(q) ||
+        pin.category.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+  }, [mapPins, activeCategory, searchQuery]);
+
+  useEffect(() => {
+    if (filteredPins.length > 0 && !filteredPins.some((p) => p.id === selectedPinId)) {
+      setSelectedPinId(filteredPins[0].id);
+    }
+  }, [filteredPins, selectedPinId]);
+
   const selectedEvent =
-    mapPins.find((pin) => pin.id === selectedPinId) || mapPins[0];
+    filteredPins.find((pin) => pin.id === selectedPinId) || filteredPins[0] || null;
+  const isBookmarked = selectedEvent
+    ? effectiveBookmarks.includes(selectedEvent.id)
+    : false;
+
+  const handleResetFilters = () => {
+    setActiveCategory('all');
+    setSearchQuery('');
+    if (mapPins.length > 0) setSelectedPinId(mapPins[0].id);
+  };
+
+  const handleCycleNextPin = () => {
+    if (filteredPins.length === 0) return;
+    const idx = filteredPins.findIndex((p) => p.id === selectedPinId);
+    const next = filteredPins[(idx + 1) % filteredPins.length];
+    setSelectedPinId(next.id);
+  };
+
+  const renderCardThumb = (type) => {
+    switch (type) {
+      case 'mothersday':
+        return <MothersDayThumb size={74} />;
+      case 'jazz':
+        return <JazzGuitarThumb size={74} />;
+      case 'leadership':
+        return <LeadershipThumb size={74} />;
+      case 'kids':
+        return <KidsThumb size={74} />;
+      case 'sneakers':
+        return <SneakersThumb size={74} />;
+      default:
+        return <GalaMusicThumb size={74} />;
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -191,8 +252,8 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
         </Svg>
 
         {/* Map Pins (Interactive) */}
-        {mapPins.map((pin) => {
-          const isSelected = pin.id === selectedPinId;
+        {filteredPins.map((pin) => {
+          const isSelected = pin.id === selectedEvent?.id;
           return (
             <TouchableOpacity
               key={pin.id}
@@ -214,8 +275,13 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
                 {pin.iconType === 'sports' && (
                   <Ionicons name="basketball" size={17} color="#FFFFFF" />
                 )}
+                {pin.iconType === 'art' && (
+                  <Ionicons name="color-palette" size={17} color="#FFFFFF" />
+                )}
               </View>
-              {isSelected && <View style={styles.pinPointer} />}
+              {isSelected && (
+                <View style={[styles.pinPointer, { borderTopColor: pin.color }]} />
+              )}
             </TouchableOpacity>
           );
         })}
@@ -240,15 +306,27 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
 
           <View style={styles.searchInputBox}>
             <TextInput
-              placeholder="Find for food or restaurant..."
+              placeholder="Find for food or events..."
               placeholderTextColor="#9CA3AF"
               style={styles.mapSearchInput}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Feather name="x" size={16} color="#9CA3AF" />
+              </TouchableOpacity>
+            )}
           </View>
 
-          <TouchableOpacity style={styles.locateBtn} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={styles.locateBtn}
+            activeOpacity={0.8}
+            onPress={handleResetFilters}
+          >
             <Ionicons name="locate" size={20} color="#5669FF" />
           </TouchableOpacity>
         </View>
@@ -265,7 +343,9 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
                     styles.categoryChip,
                     active && { backgroundColor: cat.color },
                   ]}
-                  onPress={() => setActiveCategory(cat.id)}
+                  onPress={() =>
+                    setActiveCategory((prev) => (prev === cat.id ? 'all' : cat.id))
+                  }
                   activeOpacity={0.8}
                 >
                   <Ionicons
@@ -289,60 +369,65 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
         </View>
       </SafeAreaView>
 
-      {/* Floating Compass / Recenter FAB */}
-      <TouchableOpacity style={styles.compassFab} activeOpacity={0.85}>
+      {/* Floating Compass / Cycle Pin FAB */}
+      <TouchableOpacity
+        style={styles.compassFab}
+        activeOpacity={0.85}
+        onPress={handleCycleNextPin}
+      >
         <Ionicons name="compass-outline" size={24} color="#5669FF" />
       </TouchableOpacity>
 
       {/* Bottom Floating Event Card */}
       <View style={styles.bottomCardWrapper}>
-        <TouchableOpacity
-          style={styles.floatingCard}
-          activeOpacity={0.9}
-          onPress={() => onSelectEvent && onSelectEvent(selectedEvent)}
-        >
-          {/* Left Thumbnail */}
-          <View style={styles.cardThumb}>
-            {selectedPinId === 'mothersday' ? (
-              <MothersDayThumb size={74} />
-            ) : selectedPinId === 'jazz' ? (
-              <JazzGuitarThumb size={74} />
-            ) : (
-              <GalaMusicThumb size={74} />
-            )}
-          </View>
+        {selectedEvent ? (
+          <TouchableOpacity
+            style={styles.floatingCard}
+            activeOpacity={0.9}
+            onPress={() => onSelectEvent && onSelectEvent(selectedEvent)}
+          >
+            {/* Left Thumbnail */}
+            <View style={styles.cardThumb}>{renderCardThumb(selectedEvent.type)}</View>
 
-          {/* Right Content */}
-          <View style={styles.cardBody}>
-            {/* Date & Bookmark */}
-            <View style={styles.cardHeaderRow}>
-              <Text style={styles.cardDateText}>{selectedEvent.date}</Text>
-              <TouchableOpacity
-                onPress={() => setIsBookmarked(!isBookmarked)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons
-                  name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
-                  size={18}
-                  color="#EB5757"
-                />
-              </TouchableOpacity>
-            </View>
+            {/* Right Content */}
+            <View style={styles.cardBody}>
+              {/* Date & Bookmark */}
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardDateText}>{selectedEvent.date}</Text>
+                <TouchableOpacity
+                  onPress={() => toggleBookmark(selectedEvent.id)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Ionicons
+                    name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                    size={18}
+                    color="#EB5757"
+                  />
+                </TouchableOpacity>
+              </View>
 
-            {/* Title */}
-            <Text style={styles.cardTitleText} numberOfLines={2}>
-              {selectedEvent.title}
-            </Text>
-
-            {/* Location */}
-            <View style={styles.cardLocRow}>
-              <Feather name="map-pin" size={13} color="#747688" style={{ marginRight: 4 }} />
-              <Text style={styles.cardLocText} numberOfLines={1}>
-                {selectedEvent.location}
+              {/* Title */}
+              <Text style={styles.cardTitleText} numberOfLines={2}>
+                {selectedEvent.title}
               </Text>
+
+              {/* Location */}
+              <View style={styles.cardLocRow}>
+                <Feather name="map-pin" size={13} color="#747688" style={{ marginRight: 4 }} />
+                <Text style={styles.cardLocText} numberOfLines={1}>
+                  {selectedEvent.location}
+                </Text>
+              </View>
             </View>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyCardText}>Không tìm thấy sự kiện phù hợp trên bản đồ</Text>
+            <TouchableOpacity onPress={handleResetFilters} style={styles.resetMapBtn}>
+              <Text style={styles.resetMapBtnText}>Hiện tất cả</Text>
+            </TouchableOpacity>
           </View>
-        </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -389,7 +474,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 23,
     paddingHorizontal: 16,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
@@ -397,10 +484,12 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   mapSearchInput: {
+    flex: 1,
     fontSize: 14,
     color: '#120D26',
     fontWeight: '500',
     paddingVertical: 0,
+    marginRight: 6,
   },
   locateBtn: {
     width: 44,
@@ -571,5 +660,35 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#747688',
     flex: 1,
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#120D26',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  emptyCardText: {
+    fontSize: 13,
+    color: '#747688',
+    flex: 1,
+    marginRight: 10,
+  },
+  resetMapBtn: {
+    backgroundColor: '#EEF0FF',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  resetMapBtnText: {
+    color: '#5669FF',
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

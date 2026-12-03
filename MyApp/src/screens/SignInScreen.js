@@ -25,9 +25,12 @@ export default function SignInScreen({
   const [rememberMe, setRememberMe] = useState(true);
 
   const handleSignIn = () => {
-    // Demo sign in action
+    const cleanEmail = email.trim();
+    const derivedName = cleanEmail
+      ? cleanEmail.split('@')[0]
+      : 'Ashfak Sayem';
     if (onSignInSuccess) {
-      onSignInSuccess();
+      onSignInSuccess({ name: derivedName, email: cleanEmail });
     }
   };
 
@@ -104,12 +107,16 @@ export default function SignInScreen({
           {/* Social Logins */}
           <SocialButton
             type="google"
-            onPress={() => {}}
+            onPress={() =>
+              onSignInSuccess && onSignInSuccess({ name: 'Google User' })
+            }
             style={styles.socialBtn}
           />
           <SocialButton
             type="facebook"
-            onPress={() => {}}
+            onPress={() =>
+              onSignInSuccess && onSignInSuccess({ name: 'Facebook User' })
+            }
             style={styles.socialBtn}
           />
 

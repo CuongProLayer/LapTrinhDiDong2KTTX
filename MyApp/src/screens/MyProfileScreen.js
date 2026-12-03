@@ -8,22 +8,67 @@ import {
   ScrollView,
   StatusBar,
   Platform,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
 
-const initialInterests = [
+const allInterestCatalog = [
   { id: '1', name: 'Games Online', color: '#5669FF' },
   { id: '2', name: 'Concert', color: '#EE544A' },
   { id: '3', name: 'Music', color: '#F59762' },
   { id: '4', name: 'Art', color: '#7D5FFF' },
   { id: '5', name: 'Movie', color: '#29D697' },
   { id: '6', name: 'Others', color: '#02C39A' },
+  { id: '7', name: 'Sports', color: '#F0635A' },
+  { id: '8', name: 'Food', color: '#26C6DA' },
 ];
 
-export default function MyProfileScreen({ onBack, onEditProfile }) {
+const defaultBio =
+  'Enjoy your favorite dishes and a lovely time with your friends and family. Food from local food trucks will be available for purchase.';
+
+export default function MyProfileScreen({
+  onBack,
+  userProfile = { name: 'Ashfak Sayem', bio: defaultBio },
+  onUpdateProfile,
+}) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [interests, setInterests] = useState(initialInterests);
+  const [localName, setLocalName] = useState(userProfile.name || 'Ashfak Sayem');
+  const [localBio, setLocalBio] = useState(userProfile.bio || defaultBio);
+  const [interests, setInterests] = useState(allInterestCatalog.slice(0, 6));
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isInterestOpen, setIsInterestOpen] = useState(false);
+  const [draftName, setDraftName] = useState(localName);
+  const [draftBio, setDraftBio] = useState(localBio);
+
+  const displayName = onUpdateProfile ? userProfile.name : localName;
+  const displayBio = onUpdateProfile && userProfile.bio ? userProfile.bio : localBio;
+
+  const openEditProfile = () => {
+    setDraftName(displayName);
+    setDraftBio(displayBio);
+    setIsEditOpen(true);
+  };
+
+  const handleSaveProfile = () => {
+    const cleanName = draftName.trim() || 'Ashfak Sayem';
+    const cleanBio = draftBio.trim() || defaultBio;
+    setLocalName(cleanName);
+    setLocalBio(cleanBio);
+    if (onUpdateProfile) {
+      onUpdateProfile({ name: cleanName, bio: cleanBio });
+    }
+    setIsEditOpen(false);
+  };
+
+  const toggleInterest = (item) => {
+    setInterests((prev) =>
+      prev.some((x) => x.id === item.id)
+        ? prev.filter((x) => x.id !== item.id)
+        : [...prev, item]
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -51,7 +96,7 @@ export default function MyProfileScreen({ onBack, onEditProfile }) {
               />
             </View>
 
-            <Text style={styles.userName}>Ashfak Sayem</Text>
+            <Text style={styles.userName}>{displayName}</Text>
 
             {/* Stats: Following / Followers */}
             <View style={styles.statsRow}>
@@ -72,7 +117,7 @@ export default function MyProfileScreen({ onBack, onEditProfile }) {
             <TouchableOpacity
               style={styles.editProfileBtn}
               activeOpacity={0.8}
-              onPress={onEditProfile || (() => alert('Chỉnh sửa thông tin hồ sơ'))}
+              onPress={openEditProfile}
             >
               <Feather name="edit" size={17} color="#5669FF" style={{ marginRight: 8 }} />
               <Text style={styles.editProfileText}>Edit Profile</Text>
@@ -83,9 +128,7 @@ export default function MyProfileScreen({ onBack, onEditProfile }) {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>About Me</Text>
             <Text style={styles.aboutText} numberOfLines={isExpanded ? undefined : 3}>
-              Enjoy your favorite dishe and a lovely your friends and family and
-              have a great time. Food from local food trucks will be available for
-              purchase.{' '}
+              {displayBio}{' '}
               <Text
                 style={styles.readMoreText}
                 onPress={() => setIsExpanded(!isExpanded)}
@@ -102,7 +145,7 @@ export default function MyProfileScreen({ onBack, onEditProfile }) {
               <TouchableOpacity
                 style={styles.changeInterestBtn}
                 activeOpacity={0.75}
-                onPress={() => alert('Chọn sở thích quan tâm')}
+                onPress={() => setIsInterestOpen(true)}
               >
                 <Feather name="edit-2" size={11} color="#5669FF" style={{ marginRight: 4 }} />
                 <Text style={styles.changeInterestText}>CHANGE</Text>
@@ -123,6 +166,95 @@ export default function MyProfileScreen({ onBack, onEditProfile }) {
           </View>
         </ScrollView>
       </View>
+
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={isEditOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsEditOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Chỉnh sửa hồ sơ</Text>
+            <Text style={styles.inputLabel}>Tên hiển thị</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={draftName}
+              onChangeText={setDraftName}
+              placeholder="Họ và tên"
+            />
+            <Text style={styles.inputLabel}>Giới thiệu (About Me)</Text>
+            <TextInput
+              style={[styles.modalInput, { height: 90, textAlignVertical: 'top' }]}
+              value={draftBio}
+              onChangeText={setDraftBio}
+              multiline
+              placeholder="Mô tả bản thân"
+            />
+            <View style={styles.modalActionRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setIsEditOpen(false)}
+              >
+                <Text style={styles.modalCancelText}>Huỷ</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSaveBtn}
+                onPress={handleSaveProfile}
+              >
+                <Text style={styles.modalSaveText}>Lưu thay đổi</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit Interests Modal */}
+      <Modal
+        visible={isInterestOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsInterestOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Chọn sở thích</Text>
+            <View style={styles.tagsContainer}>
+              {allInterestCatalog.map((item) => {
+                const selected = interests.some((x) => x.id === item.id);
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    onPress={() => toggleInterest(item)}
+                    style={[
+                      styles.interestChip,
+                      {
+                        backgroundColor: selected ? item.color : '#F3F4F6',
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.interestChipText,
+                        !selected && { color: '#747688' },
+                      ]}
+                    >
+                      {item.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <TouchableOpacity
+              style={[styles.modalSaveBtn, { marginTop: 18 }]}
+              onPress={() => setIsInterestOpen(false)}
+            >
+              <Text style={styles.modalSaveText}>Xong ({interests.length})</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -287,6 +419,68 @@ const styles = StyleSheet.create({
   interestChipText: {
     fontSize: 13,
     fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 13, 38, 0.45)',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#120D26',
+    marginBottom: 14,
+  },
+  inputLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#747688',
+    marginBottom: 6,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: '#E4DFDF',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#120D26',
+    marginBottom: 12,
+  },
+  modalActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#747688',
+  },
+  modalSaveBtn: {
+    flex: 1.2,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#5669FF',
+    alignItems: 'center',
+  },
+  modalSaveText: {
+    fontSize: 14,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
 });

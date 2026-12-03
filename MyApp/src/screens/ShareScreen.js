@@ -3,12 +3,12 @@ import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import EventDetailsScreen from './EventDetailsScreen';
 import ShareModal from '../components/ShareModal';
 
-export default function ShareScreen({ onBack }) {
+export default function ShareScreen({ onBack, event }) {
   return (
     <View style={styles.container}>
       {/* Event Details Background (slightly dimmed) */}
       <View style={styles.bgContent}>
-        <EventDetailsScreen onBack={onBack} onBuyTicket={() => {}} />
+        <EventDetailsScreen event={event} onBack={onBack} onBuyTicket={() => {}} />
       </View>
 
       {/* Dark Backdrop Overlay */}

@@ -7,20 +7,52 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import PrimaryButton from '../components/PrimaryButton';
+import { initialEventsData } from '../data/eventsData';
 
 export default function EventDetailsScreen({
+  event = initialEventsData[0],
+  isBookmarked = false,
+  onToggleBookmark,
   onBack,
   onBuyTicket,
   onPressOrganizer,
   onPressInvite,
   onPressShare,
 }) {
-  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [localBookmarked, setLocalBookmarked] = useState(isBookmarked);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [isAboutExpanded, setIsAboutExpanded] = useState(false);
+  const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+  const [ticketQty, setTicketQty] = useState(1);
+  const [purchasedCount, setPurchasedCount] = useState(0);
+
+  const activeEvent = event || initialEventsData[0];
+  const effectiveBookmark = onToggleBookmark ? isBookmarked : localBookmarked;
+  const unitPrice = activeEvent.price ?? 120;
+
+  const handleBookmarkPress = () => {
+    if (onToggleBookmark) {
+      onToggleBookmark(activeEvent.id);
+    } else {
+      setLocalBookmarked((prev) => !prev);
+    }
+  };
+
+  const handleConfirmPurchase = () => {
+    const total = unitPrice * ticketQty;
+    setPurchasedCount((prev) => prev + ticketQty);
+    setIsTicketModalOpen(false);
+    if (onBuyTicket) {
+      onBuyTicket(activeEvent, ticketQty, total);
+    } else {
+      alert(`Đã mua ${ticketQty} vé (${activeEvent.title}) thành công — $${total}!`);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -62,12 +94,12 @@ export default function EventDetailsScreen({
                 )}
 
                 <TouchableOpacity
-                  onPress={() => setIsBookmarked(!isBookmarked)}
+                  onPress={handleBookmarkPress}
                   activeOpacity={0.7}
                   style={styles.bookmarkBtn}
                 >
                   <Ionicons
-                    name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                    name={effectiveBookmark ? 'bookmark' : 'bookmark-outline'}
                     size={19}
                     color="#FFFFFF"
                   />
@@ -95,7 +127,9 @@ export default function EventDetailsScreen({
                 }}
                 style={[styles.miniAvatar, { marginLeft: -10, zIndex: 1 }]}
               />
-              <Text style={styles.goingText}>+20 Going</Text>
+              <Text style={styles.goingText}>
+                +{(activeEvent.attendees || 20) + purchasedCount} Going
+              </Text>
             </View>
 
             <TouchableOpacity
@@ -111,9 +145,7 @@ export default function EventDetailsScreen({
         {/* Content Details Body */}
         <View style={styles.bodyContent}>
           {/* Big Title */}
-          <Text style={styles.eventTitle}>
-            International Band Music Concert
-          </Text>
+          <Text style={styles.eventTitle}>{activeEvent.title}</Text>
 
           {/* Info Row 1: Date & Time */}
           <View style={styles.infoRow}>
@@ -121,8 +153,12 @@ export default function EventDetailsScreen({
               <Feather name="calendar" size={22} color="#5669FF" />
             </View>
             <View style={styles.infoTexts}>
-              <Text style={styles.infoTitle}>14 December, 2021</Text>
-              <Text style={styles.infoSubtitle}>Tuesday, 4:00PM - 9:00PM</Text>
+              <Text style={styles.infoTitle}>
+                {activeEvent.date || '14 December, 2021'}
+              </Text>
+              <Text style={styles.infoSubtitle}>
+                {activeEvent.time || activeEvent.shortDate || 'Tuesday, 4:00PM - 9:00PM'}
+              </Text>
             </View>
           </View>
 
@@ -132,8 +168,12 @@ export default function EventDetailsScreen({
               <Feather name="map-pin" size={22} color="#5669FF" />
             </View>
             <View style={styles.infoTexts}>
-              <Text style={styles.infoTitle}>Gala Convention Center</Text>
-              <Text style={styles.infoSubtitle}>36 Guild Street London, UK</Text>
+              <Text style={styles.infoTitle}>
+                {activeEvent.location || 'Gala Convention Center'}
+              </Text>
+              <Text style={styles.infoSubtitle}>
+                {activeEvent.address || '36 Guild Street London, UK'}
+              </Text>
             </View>
           </View>
 
@@ -149,7 +189,9 @@ export default function EventDetailsScreen({
                 style={styles.organizerAvatar}
               />
               <View style={styles.infoTexts}>
-                <Text style={styles.infoTitle}>Ashfak Sayem</Text>
+                <Text style={styles.infoTitle}>
+                  {activeEvent.organizer || 'Ashfak Sayem'}
+                </Text>
                 <Text style={styles.infoSubtitle}>Organizer</Text>
               </View>
             </TouchableOpacity>
@@ -175,11 +217,18 @@ export default function EventDetailsScreen({
           {/* Section: About Event */}
           <View style={styles.aboutSection}>
             <Text style={styles.aboutHeading}>About Event</Text>
-            <Text style={styles.aboutText}>
-              Enjoy your favorite dishe and a lovely your friends and family and
-              have a great time. Food from local food trucks will be available
-              for purchase.{' '}
-              <Text style={styles.readMoreText}>Read More...</Text>
+            <Text
+              style={styles.aboutText}
+              numberOfLines={isAboutExpanded ? undefined : 3}
+            >
+              {activeEvent.description ||
+                'Enjoy your favorite dishes and a lovely time with your friends and family. Food from local food trucks will be available for purchase.'}{' '}
+              <Text
+                style={styles.readMoreText}
+                onPress={() => setIsAboutExpanded(!isAboutExpanded)}
+              >
+                {isAboutExpanded ? 'Read Less' : 'Read More...'}
+              </Text>
             </Text>
           </View>
         </View>
@@ -188,17 +237,68 @@ export default function EventDetailsScreen({
       {/* Bottom Sticky Action Bar */}
       <View style={styles.bottomBar}>
         <PrimaryButton
-          title="BUY TICKET $120"
-          onPress={() => {
-            if (onBuyTicket) {
-              onBuyTicket();
-            } else {
-              alert('Mua vé thành công!');
-            }
-          }}
+          title={
+            purchasedCount > 0
+              ? `BOOKED (${purchasedCount}) • BUY MORE $${unitPrice}`
+              : `BUY TICKET $${unitPrice}`
+          }
+          onPress={() => setIsTicketModalOpen(true)}
           style={styles.buyButton}
         />
       </View>
+
+      {/* Ticket Checkout Modal */}
+      <Modal
+        visible={isTicketModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsTicketModalOpen(false)}
+      >
+        <View style={styles.ticketBackdrop}>
+          <View style={styles.ticketCard}>
+            <Text style={styles.ticketModalTitle}>Đặt vé sự kiện</Text>
+            <Text style={styles.ticketEventName} numberOfLines={2}>
+              {activeEvent.title}
+            </Text>
+            <View style={styles.qtyRow}>
+              <Text style={styles.qtyLabel}>Số lượng vé</Text>
+              <View style={styles.qtyControls}>
+                <TouchableOpacity
+                  style={styles.qtyBtn}
+                  onPress={() => setTicketQty((q) => Math.max(1, q - 1))}
+                >
+                  <Feather name="minus" size={16} color="#120D26" />
+                </TouchableOpacity>
+                <Text style={styles.qtyVal}>{ticketQty}</Text>
+                <TouchableOpacity
+                  style={styles.qtyBtn}
+                  onPress={() => setTicketQty((q) => Math.min(10, q + 1))}
+                >
+                  <Feather name="plus" size={16} color="#120D26" />
+                </TouchableOpacity>
+              </View>
+            </View>
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Tổng thanh toán</Text>
+              <Text style={styles.totalPrice}>${unitPrice * ticketQty}</Text>
+            </View>
+            <View style={styles.ticketActionRow}>
+              <TouchableOpacity
+                style={styles.ticketCancelBtn}
+                onPress={() => setIsTicketModalOpen(false)}
+              >
+                <Text style={styles.ticketCancelText}>Huỷ</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.ticketConfirmBtn}
+                onPress={handleConfirmPurchase}
+              >
+                <Text style={styles.ticketConfirmText}>Xác nhận mua</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -400,5 +500,102 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.35,
     shadowRadius: 10,
     elevation: 8,
+  },
+  ticketBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 13, 38, 0.45)',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  ticketCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+  },
+  ticketModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#120D26',
+    marginBottom: 6,
+  },
+  ticketEventName: {
+    fontSize: 14,
+    color: '#747688',
+    marginBottom: 16,
+  },
+  qtyRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  qtyLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#120D26',
+  },
+  qtyControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  qtyBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  qtyVal: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#120D26',
+  },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F0F2F6',
+    marginBottom: 14,
+  },
+  totalLabel: {
+    fontSize: 14,
+    color: '#747688',
+  },
+  totalPrice: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#5669FF',
+  },
+  ticketActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  ticketCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+  },
+  ticketCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#747688',
+  },
+  ticketConfirmBtn: {
+    flex: 1.4,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#5669FF',
+    alignItems: 'center',
+  },
+  ticketConfirmText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

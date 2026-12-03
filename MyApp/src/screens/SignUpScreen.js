@@ -21,8 +21,15 @@ export default function SignUpScreen({ onNavigateToSignIn, onSignUpSuccess }) {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const handleSignUp = () => {
+    if (password && confirmPassword && password !== confirmPassword) {
+      alert('Mật khẩu xác nhận không khớp!');
+      return;
+    }
     if (onSignUpSuccess) {
-      onSignUpSuccess();
+      onSignUpSuccess({
+        name: fullName.trim() || 'Ashfak Sayem',
+        email: email.trim(),
+      });
     }
   };
 
@@ -98,12 +105,16 @@ export default function SignUpScreen({ onNavigateToSignIn, onSignUpSuccess }) {
           {/* Social Logins */}
           <SocialButton
             type="google"
-            onPress={() => {}}
+            onPress={() =>
+              onSignUpSuccess && onSignUpSuccess({ name: 'Google User' })
+            }
             style={styles.socialBtn}
           />
           <SocialButton
             type="facebook"
-            onPress={() => {}}
+            onPress={() =>
+              onSignUpSuccess && onSignUpSuccess({ name: 'Facebook User' })
+            }
             style={styles.socialBtn}
           />
 

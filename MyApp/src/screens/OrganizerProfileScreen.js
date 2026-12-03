@@ -8,6 +8,8 @@ import {
   ScrollView,
   StatusBar,
   Platform,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons, FontAwesome } from '@expo/vector-icons';
@@ -76,6 +78,8 @@ export default function OrganizerProfileScreen({
   const [activeTab, setActiveTab] = useState(initialTab);
   const [isFollowing, setIsFollowing] = useState(false);
   const [isAboutExpanded, setIsAboutExpanded] = useState(false);
+  const [isMessageModalOpen, setIsMessageModalOpen] = useState(false);
+  const [messageText, setMessageText] = useState('');
 
   const renderThumbnail = (type) => {
     switch (type) {
@@ -130,7 +134,7 @@ export default function OrganizerProfileScreen({
               <View style={styles.statDivider} />
 
               <View style={styles.statItem}>
-                <Text style={styles.statNumber}>346</Text>
+                <Text style={styles.statNumber}>{isFollowing ? 347 : 346}</Text>
                 <Text style={styles.statLabel}>Followers</Text>
               </View>
             </View>
@@ -156,7 +160,7 @@ export default function OrganizerProfileScreen({
               <TouchableOpacity
                 style={styles.messageBtn}
                 activeOpacity={0.85}
-                onPress={() => alert('Gửi tin nhắn cho David Silbia')}
+                onPress={() => setIsMessageModalOpen(true)}
               >
                 <Feather
                   name="message-square"
@@ -306,6 +310,50 @@ export default function OrganizerProfileScreen({
           </View>
         </ScrollView>
       </View>
+
+      {/* Send Message Modal */}
+      <Modal
+        visible={isMessageModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsMessageModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Nhắn tin cho David Silbia</Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Nhập nội dung tin nhắn..."
+              placeholderTextColor="#9CA3AF"
+              value={messageText}
+              onChangeText={setMessageText}
+              multiline
+            />
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setIsMessageModalOpen(false)}
+              >
+                <Text style={styles.modalCancelText}>Huỷ</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSendBtn}
+                onPress={() => {
+                  if (!messageText.trim()) {
+                    alert('Vui lòng nhập nội dung tin nhắn!');
+                    return;
+                  }
+                  setMessageText('');
+                  setIsMessageModalOpen(false);
+                  alert('Đã gửi tin nhắn tới David Silbia!');
+                }}
+              >
+                <Text style={styles.modalSendText}>Gửi</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -577,5 +625,62 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#747688',
     lineHeight: 20,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 13, 38, 0.45)',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#120D26',
+    marginBottom: 12,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: '#E4DFDF',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#120D26',
+    minHeight: 88,
+    textAlignVertical: 'top',
+    marginBottom: 14,
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#747688',
+  },
+  modalSendBtn: {
+    flex: 1.2,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#5669FF',
+    alignItems: 'center',
+  },
+  modalSendText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

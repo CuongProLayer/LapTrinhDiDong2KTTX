@@ -12,14 +12,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Rect } from 'react-native-svg';
 
+import { availableCities } from '../data/eventsData';
+
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const categories = [
+  { id: 'all', name: 'All', icon: 'apps', iconType: 'ion' },
   { id: 'sports', name: 'Sports', icon: 'basketball', iconType: 'ion' },
   { id: 'music', name: 'Music', icon: 'musical-notes', iconType: 'ion' },
   { id: 'art', name: 'Art', icon: 'color-palette', iconType: 'ion' },
   { id: 'food', name: 'Food', icon: 'restaurant', iconType: 'ion' },
-  { id: 'party', name: 'Food', icon: 'fast-food', iconType: 'ion' },
 ];
 
 const timeOptions = [
@@ -28,21 +30,35 @@ const timeOptions = [
   { id: 'this_week', label: 'This week' },
 ];
 
+const calendarPresets = ['Any Date', 'This Weekend', 'Next Week', 'This Month'];
+
+const pricePresets = [
+  { label: '$0-$50', min: 0, max: 50 },
+  { label: '$20-$120', min: 20, max: 120 },
+  { label: '$50-$200', min: 50, max: 200 },
+  { label: 'All', min: 0, max: 200 },
+];
+
 // Histogram bar heights for the price distribution chart
 const histogramBars = [
   8, 12, 16, 22, 28, 35, 42, 38, 30, 24, 20, 26, 34, 40, 36, 28, 22, 18, 14, 10,
 ];
 
 export default function FilterModal({ onApply, onReset, onClose }) {
-  const [selectedCategory, setSelectedCategory] = useState('art');
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedTime, setSelectedTime] = useState('tomorrow');
+  const [calendarLabel, setCalendarLabel] = useState('Choose from calendar');
   const [priceRange, setPriceRange] = useState({ min: 20, max: 120 });
-  const [selectedLocation, setSelectedLocation] = useState('New Yourk, USA');
+  const [selectedLocation, setSelectedLocation] = useState('All Locations');
+  const [showCityList, setShowCityList] = useState(false);
 
   const handleReset = () => {
-    setSelectedCategory('art');
+    setSelectedCategory('all');
     setSelectedTime('tomorrow');
-    setPriceRange({ min: 20, max: 120 });
+    setCalendarLabel('Choose from calendar');
+    setPriceRange({ min: 0, max: 200 });
+    setSelectedLocation('All Locations');
+    setShowCityList(false);
     if (onReset) onReset();
   };
 
@@ -51,11 +67,21 @@ export default function FilterModal({ onApply, onReset, onClose }) {
       onApply({
         category: selectedCategory,
         time: selectedTime,
+        calendarLabel,
         priceRange,
         location: selectedLocation,
       });
     }
   };
+
+  const handleCycleCalendar = () => {
+    const idx = calendarPresets.indexOf(calendarLabel);
+    const next = calendarPresets[(idx + 1) % calendarPresets.length];
+    setCalendarLabel(next);
+  };
+
+  const minPct = Math.round((priceRange.min / 200) * 100);
+  const maxPct = Math.round(((200 - priceRange.max) / 200) * 100);
 
   return (
     <SafeAreaView style={styles.safeContainer}>
@@ -150,8 +176,12 @@ export default function FilterModal({ onApply, onReset, onClose }) {
               })}
             </View>
 
-            {/* Choose from calender picker button */}
-            <TouchableOpacity style={styles.calendarPickerBtn} activeOpacity={0.8}>
+            {/* Choose from calendar picker button */}
+            <TouchableOpacity
+              style={styles.calendarPickerBtn}
+              activeOpacity={0.8}
+              onPress={handleCycleCalendar}
+            >
               <View style={styles.calendarPickerLeft}>
                 <Ionicons
                   name="calendar-outline"
@@ -159,7 +189,7 @@ export default function FilterModal({ onApply, onReset, onClose }) {
                   color="#5669FF"
                   style={{ marginRight: 12 }}
                 />
-                <Text style={styles.calendarPickerText}>Choose from calender</Text>
+                <Text style={styles.calendarPickerText}>{calendarLabel}</Text>
               </View>
               <Feather name="chevron-right" size={18} color="#747688" />
             </TouchableOpacity>
@@ -168,15 +198,50 @@ export default function FilterModal({ onApply, onReset, onClose }) {
           {/* 3. Location Section */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Location</Text>
-            <TouchableOpacity style={styles.locationCard} activeOpacity={0.8}>
+            <TouchableOpacity
+              style={styles.locationCard}
+              activeOpacity={0.8}
+              onPress={() => setShowCityList((prev) => !prev)}
+            >
               <View style={styles.locationLeft}>
                 <View style={styles.locationIconBox}>
                   <Feather name="map-pin" size={18} color="#5669FF" />
                 </View>
                 <Text style={styles.locationText}>{selectedLocation}</Text>
               </View>
-              <Feather name="chevron-right" size={18} color="#747688" />
+              <Feather
+                name={showCityList ? 'chevron-down' : 'chevron-right'}
+                size={18}
+                color="#747688"
+              />
             </TouchableOpacity>
+            {showCityList && (
+              <View style={styles.cityDropdown}>
+                {availableCities.map((city) => {
+                  const active = selectedLocation === city;
+                  return (
+                    <TouchableOpacity
+                      key={city}
+                      style={[styles.cityOption, active && styles.cityOptionActive]}
+                      onPress={() => {
+                        setSelectedLocation(city);
+                        setShowCityList(false);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.cityOptionText,
+                          active && styles.cityOptionTextActive,
+                        ]}
+                      >
+                        {city}
+                      </Text>
+                      {active && <Feather name="check" size={15} color="#5669FF" />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
           </View>
 
           {/* 4. Select Price Range Section */}
@@ -195,7 +260,9 @@ export default function FilterModal({ onApply, onReset, onClose }) {
                   const barWidth = 9;
                   const gap = 4;
                   const x = i * (barWidth + gap) + 8;
-                  const inSelectedRange = i >= 3 && i <= 16;
+                  const barMin = (i / histogramBars.length) * 200;
+                  const inSelectedRange =
+                    barMin >= priceRange.min && barMin <= priceRange.max;
                   return (
                     <Rect
                       key={i}
@@ -204,26 +271,79 @@ export default function FilterModal({ onApply, onReset, onClose }) {
                       width={barWidth}
                       height={h}
                       rx={3}
-                      fill={inSelectedRange ? '#E2E6FF' : '#F1F3F7'}
+                      fill={inSelectedRange ? '#5669FF' : '#E2E6FF'}
+                      fillOpacity={inSelectedRange ? 0.35 : 0.6}
                     />
                   );
                 })}
               </Svg>
 
-              {/* Slider Track and Handles */}
+              {/* Slider Track and Interactive Stepper Handles */}
               <View style={styles.sliderTrackContainer}>
                 <View style={styles.sliderBaseLine} />
-                <View style={styles.sliderActiveLine} />
+                <View
+                  style={[
+                    styles.sliderActiveLine,
+                    { left: `${minPct}%`, right: `${maxPct}%` },
+                  ]}
+                />
 
-                {/* Left Thumb Handle */}
-                <TouchableOpacity style={[styles.sliderThumb, styles.sliderThumbLeft]} activeOpacity={0.9}>
+                {/* Left Thumb Handle (tap to step min) */}
+                <TouchableOpacity
+                  style={[styles.sliderThumb, { left: `${Math.min(82, minPct)}%` }]}
+                  activeOpacity={0.9}
+                  onPress={() =>
+                    setPriceRange((prev) => ({
+                      ...prev,
+                      min: prev.min + 20 < prev.max ? prev.min + 20 : 0,
+                    }))
+                  }
+                >
                   <Feather name="chevrons-left" size={12} color="#5669FF" />
                 </TouchableOpacity>
 
-                {/* Right Thumb Handle */}
-                <TouchableOpacity style={[styles.sliderThumb, styles.sliderThumbRight]} activeOpacity={0.9}>
+                {/* Right Thumb Handle (tap to step max) */}
+                <TouchableOpacity
+                  style={[styles.sliderThumb, { right: `${Math.min(82, maxPct)}%` }]}
+                  activeOpacity={0.9}
+                  onPress={() =>
+                    setPriceRange((prev) => ({
+                      ...prev,
+                      max: prev.max - 20 > prev.min ? prev.max - 20 : 200,
+                    }))
+                  }
+                >
                   <Feather name="chevrons-right" size={12} color="#5669FF" />
                 </TouchableOpacity>
+              </View>
+
+              {/* Quick Price Presets */}
+              <View style={styles.pricePresetRow}>
+                {pricePresets.map((preset) => {
+                  const active =
+                    priceRange.min === preset.min && priceRange.max === preset.max;
+                  return (
+                    <TouchableOpacity
+                      key={preset.label}
+                      style={[
+                        styles.pricePresetChip,
+                        active && styles.pricePresetChipActive,
+                      ]}
+                      onPress={() =>
+                        setPriceRange({ min: preset.min, max: preset.max })
+                      }
+                    >
+                      <Text
+                        style={[
+                          styles.pricePresetText,
+                          active && styles.pricePresetTextActive,
+                        ]}
+                      >
+                        {preset.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
           </View>
@@ -516,5 +636,60 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.5,
+  },
+  cityDropdown: {
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: '#ECEEF2',
+    borderRadius: 14,
+    padding: 6,
+    backgroundColor: '#FAFBFD',
+  },
+  cityOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  cityOptionActive: {
+    backgroundColor: '#EEF0FF',
+  },
+  cityOptionText: {
+    fontSize: 14,
+    color: '#3C3E56',
+    fontWeight: '500',
+  },
+  cityOptionTextActive: {
+    color: '#5669FF',
+    fontWeight: '700',
+  },
+  pricePresetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+    justifyContent: 'center',
+  },
+  pricePresetChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+  },
+  pricePresetChipActive: {
+    borderColor: '#5669FF',
+    backgroundColor: '#EEF0FF',
+  },
+  pricePresetText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#747688',
+  },
+  pricePresetTextActive: {
+    color: '#5669FF',
   },
 });

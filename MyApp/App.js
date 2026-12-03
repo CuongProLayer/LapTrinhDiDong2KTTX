@@ -21,69 +21,124 @@ import NotificationScreen from './src/screens/NotificationScreen';
 import InviteFriendScreen from './src/screens/InviteFriendScreen';
 import ShareScreen from './src/screens/ShareScreen';
 import DemoSwitcher from './src/components/DemoSwitcher';
+import { initialEventsData } from './src/data/eventsData';
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState('notifications');
+  const [currentScreen, setCurrentScreen] = useState('home');
+  const [history, setHistory] = useState([]);
+  const [events, setEvents] = useState(initialEventsData);
+  const [selectedEvent, setSelectedEvent] = useState(initialEventsData[0]);
+  const [bookmarkedIds, setBookmarkedIds] = useState(['1', '2']);
+  const [userProfile, setUserProfile] = useState({
+    name: 'Ashfak Sayem',
+    bio: 'Enjoy your favorite dishes and a lovely time with your friends and family. Food from local food trucks will be available for purchase.',
+    isPro: false,
+  });
+
+  const navigateTo = (screenId) => {
+    setHistory((prev) => [...prev, currentScreen]);
+    setCurrentScreen(screenId);
+  };
+
+  const goBack = (fallback = 'home') => {
+    setHistory((prev) => {
+      if (prev.length === 0) {
+        setCurrentScreen(fallback);
+        return prev;
+      }
+      const nextHistory = [...prev];
+      const previousScreen = nextHistory.pop();
+      setCurrentScreen(previousScreen || fallback);
+      return nextHistory;
+    });
+  };
+
+  const handleSelectEvent = (ev) => {
+    if (ev && ev.id) {
+      setSelectedEvent(ev);
+    }
+    navigateTo('eventdetails');
+  };
+
+  const handleToggleBookmark = (id) => {
+    setBookmarkedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleCreateEvent = (newEvent) => {
+    setEvents((prev) => [newEvent, ...prev]);
+  };
 
   const renderScreen = () => {
     switch (currentScreen) {
       case 'splash':
-        return <SplashScreen onStart={() => setCurrentScreen('onboard1')} />;
+        return <SplashScreen onStart={() => navigateTo('onboard1')} />;
       case 'onboard1':
         return (
           <OnboardingScreen
             initialIndex={0}
-            onComplete={() => setCurrentScreen('signin')}
+            onComplete={() => navigateTo('signin')}
           />
         );
       case 'onboard2':
         return (
           <OnboardingScreen
             initialIndex={1}
-            onComplete={() => setCurrentScreen('signin')}
+            onComplete={() => navigateTo('signin')}
           />
         );
       case 'onboard3':
         return (
           <OnboardingScreen
             initialIndex={2}
-            onComplete={() => setCurrentScreen('signin')}
+            onComplete={() => navigateTo('signin')}
           />
         );
       case 'signin':
         return (
           <SignInScreen
-            onNavigateToSignUp={() => setCurrentScreen('signup')}
-            onNavigateToForgotPassword={() => setCurrentScreen('resetpassword')}
-            onSignInSuccess={() => setCurrentScreen('home')}
+            onNavigateToSignUp={() => navigateTo('signup')}
+            onNavigateToForgotPassword={() => navigateTo('resetpassword')}
+            onSignInSuccess={(userData) => {
+              if (userData?.name) {
+                setUserProfile((prev) => ({ ...prev, name: userData.name }));
+              }
+              setHistory([]);
+              setCurrentScreen('home');
+            }}
           />
         );
       case 'signup':
         return (
           <SignUpScreen
-            onNavigateToSignIn={() => setCurrentScreen('signin')}
-            onSignUpSuccess={() => {
+            onNavigateToSignIn={() => navigateTo('signin')}
+            onSignUpSuccess={(userData) => {
+              if (userData?.name) {
+                setUserProfile((prev) => ({ ...prev, name: userData.name }));
+              }
               alert('Đăng ký thành công!');
-              setCurrentScreen('verification');
+              navigateTo('verification');
             }}
           />
         );
       case 'resetpassword':
         return (
           <ResetPasswordScreen
-            onBack={() => setCurrentScreen('signin')}
+            onBack={() => goBack('signin')}
             onSendSuccess={(email) => {
-              alert(`Mã xác minh đã được gửi!`);
-              setCurrentScreen('verification');
+              alert(`Mã xác minh đã được gửi${email ? ` tới ${email}` : ''}!`);
+              navigateTo('verification');
             }}
           />
         );
       case 'verification':
         return (
           <VerificationScreen
-            onBack={() => setCurrentScreen('resetpassword')}
+            onBack={() => goBack('resetpassword')}
             onVerifySuccess={() => {
               alert('Xác minh thành công!');
+              setHistory([]);
               setCurrentScreen('home');
             }}
           />
@@ -91,149 +146,226 @@ export default function App() {
       case 'home':
         return (
           <HomeScreen
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
-            onSignOut={() => setCurrentScreen('signin')}
-            onNavigateToSearch={() => setCurrentScreen('search')}
-            onNavigateToMap={() => setCurrentScreen('map')}
-            onNavigateToEvents={() => setCurrentScreen('events')}
-            onNavigateToProfile={() => setCurrentScreen('myprofile')}
-            onNavigateToNotifications={() => setCurrentScreen('notifications')}
-            onNavigateToInvite={() => setCurrentScreen('invitefriend')}
+            events={events}
+            bookmarkedIds={bookmarkedIds}
+            onToggleBookmark={handleToggleBookmark}
+            onCreateEvent={handleCreateEvent}
+            userProfile={userProfile}
+            onUpgradePro={() =>
+              setUserProfile((prev) => ({ ...prev, isPro: true }))
+            }
+            onSelectEvent={handleSelectEvent}
+            onSignOut={() => {
+              setHistory([]);
+              setCurrentScreen('signin');
+            }}
+            onNavigateToSearch={() => navigateTo('search')}
+            onNavigateToMap={() => navigateTo('map')}
+            onNavigateToEvents={() => navigateTo('events')}
+            onNavigateToBookmarkedEvents={() => navigateTo('bookmarkedevents')}
+            onNavigateToProfile={() => navigateTo('myprofile')}
+            onNavigateToNotifications={() => navigateTo('notifications')}
+            onNavigateToInvite={() => navigateTo('invitefriend')}
             initialDrawerOpen={false}
           />
         );
       case 'eventdetails':
         return (
           <EventDetailsScreen
-            onBack={() => setCurrentScreen('events')}
-            onBuyTicket={() => alert('Đã mua vé thành công ($120)!')}
-            onPressOrganizer={() => setCurrentScreen('organizerprofile')}
-            onPressInvite={() => setCurrentScreen('invitefriend')}
-            onPressShare={() => setCurrentScreen('share')}
+            event={selectedEvent}
+            isBookmarked={bookmarkedIds.includes(selectedEvent?.id)}
+            onToggleBookmark={handleToggleBookmark}
+            onBack={() => goBack('events')}
+            onBuyTicket={(ev, qty, total) => {
+              setEvents((prev) =>
+                prev.map((item) =>
+                  item.id === ev.id
+                    ? { ...item, attendees: (item.attendees || 20) + qty }
+                    : item
+                )
+              );
+              setSelectedEvent((prev) =>
+                prev && prev.id === ev.id
+                  ? { ...prev, attendees: (prev.attendees || 20) + qty }
+                  : prev
+              );
+              alert(`Đã mua ${qty} vé thành công ($${total})!`);
+            }}
+            onPressOrganizer={() => navigateTo('organizerprofile')}
+            onPressInvite={() => navigateTo('invitefriend')}
+            onPressShare={() => navigateTo('share')}
           />
         );
       case 'search':
         return (
           <SearchScreen
-            onBack={() => setCurrentScreen('home')}
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
+            events={events}
+            onBack={() => goBack('home')}
+            onSelectEvent={handleSelectEvent}
           />
         );
       case 'map':
         return (
           <MapViewScreen
-            onBack={() => setCurrentScreen('home')}
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
+            events={events}
+            bookmarkedIds={bookmarkedIds}
+            onToggleBookmark={handleToggleBookmark}
+            onBack={() => goBack('home')}
+            onSelectEvent={handleSelectEvent}
           />
         );
       case 'events':
         return (
           <EventsScreen
-            onBack={() => setCurrentScreen('home')}
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
-            onNavigateToSearch={() => setCurrentScreen('search')}
+            events={events}
+            bookmarkedIds={bookmarkedIds}
+            onBack={() => goBack('home')}
+            onSelectEvent={handleSelectEvent}
+            onNavigateToSearch={() => navigateTo('search')}
             initialTab="upcoming"
+          />
+        );
+      case 'bookmarkedevents':
+        return (
+          <EventsScreen
+            events={events}
+            bookmarkedIds={bookmarkedIds}
+            onBack={() => goBack('home')}
+            onSelectEvent={handleSelectEvent}
+            onNavigateToSearch={() => navigateTo('search')}
+            initialTab="upcoming"
+            initialBookmarkedOnly={true}
           />
         );
       case 'emptyevents':
         return (
           <EventsScreen
-            onBack={() => setCurrentScreen('home')}
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
-            onNavigateToSearch={() => setCurrentScreen('search')}
+            events={events}
+            bookmarkedIds={bookmarkedIds}
+            onBack={() => goBack('home')}
+            onSelectEvent={handleSelectEvent}
+            onNavigateToSearch={() => navigateTo('search')}
             forceEmptyState={true}
           />
         );
       case 'filter':
         return (
           <FilterScreen
-            onBack={() => setCurrentScreen('events')}
-            onApply={() => setCurrentScreen('events')}
+            onBack={() => goBack('events')}
+            onApply={() => navigateTo('events')}
           />
         );
       case 'myprofile':
         return (
           <MyProfileScreen
-            onBack={() => setCurrentScreen('home')}
-            onEditProfile={() => alert('Chỉnh sửa hồ sơ cá nhân')}
+            userProfile={userProfile}
+            onUpdateProfile={(updates) =>
+              setUserProfile((prev) => ({ ...prev, ...updates }))
+            }
+            onBack={() => goBack('home')}
           />
         );
       case 'organizerprofile':
         return (
           <OrganizerProfileScreen
-            onBack={() => setCurrentScreen('eventdetails')}
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
+            onBack={() => goBack('eventdetails')}
+            onSelectEvent={handleSelectEvent}
             initialTab="about"
           />
         );
       case 'organizer_event':
         return (
           <OrganizerProfileScreen
-            onBack={() => setCurrentScreen('eventdetails')}
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
+            onBack={() => goBack('eventdetails')}
+            onSelectEvent={handleSelectEvent}
             initialTab="event"
           />
         );
       case 'organizer_review':
         return (
           <OrganizerProfileScreen
-            onBack={() => setCurrentScreen('eventdetails')}
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
+            onBack={() => goBack('eventdetails')}
+            onSelectEvent={handleSelectEvent}
             initialTab="reviews"
           />
         );
       case 'notifications':
         return (
           <NotificationScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={() => goBack('home')}
             forceEmptyState={false}
           />
         );
       case 'emptynotifications':
         return (
           <NotificationScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={() => goBack('home')}
             forceEmptyState={true}
           />
         );
       case 'invitefriend':
         return (
           <InviteFriendScreen
-            onBack={() => setCurrentScreen('home')}
-            onInviteSuccess={() => setCurrentScreen('home')}
+            onBack={() => goBack('home')}
+            onInviteSuccess={() => goBack('home')}
           />
         );
       case 'share':
         return (
           <ShareScreen
-            onBack={() => setCurrentScreen('eventdetails')}
+            event={selectedEvent}
+            onBack={() => goBack('eventdetails')}
           />
         );
       case 'drawermenu':
         return (
           <HomeScreen
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
-            onSignOut={() => setCurrentScreen('signin')}
-            onNavigateToSearch={() => setCurrentScreen('search')}
-            onNavigateToMap={() => setCurrentScreen('map')}
-            onNavigateToEvents={() => setCurrentScreen('events')}
-            onNavigateToProfile={() => setCurrentScreen('myprofile')}
-            onNavigateToNotifications={() => setCurrentScreen('notifications')}
-            onNavigateToInvite={() => setCurrentScreen('invitefriend')}
+            events={events}
+            bookmarkedIds={bookmarkedIds}
+            onToggleBookmark={handleToggleBookmark}
+            onCreateEvent={handleCreateEvent}
+            userProfile={userProfile}
+            onUpgradePro={() =>
+              setUserProfile((prev) => ({ ...prev, isPro: true }))
+            }
+            onSelectEvent={handleSelectEvent}
+            onSignOut={() => {
+              setHistory([]);
+              setCurrentScreen('signin');
+            }}
+            onNavigateToSearch={() => navigateTo('search')}
+            onNavigateToMap={() => navigateTo('map')}
+            onNavigateToEvents={() => navigateTo('events')}
+            onNavigateToBookmarkedEvents={() => navigateTo('bookmarkedevents')}
+            onNavigateToProfile={() => navigateTo('myprofile')}
+            onNavigateToNotifications={() => navigateTo('notifications')}
+            onNavigateToInvite={() => navigateTo('invitefriend')}
             initialDrawerOpen={true}
           />
         );
       default:
         return (
           <HomeScreen
-            onSelectEvent={() => setCurrentScreen('eventdetails')}
-            onSignOut={() => setCurrentScreen('signin')}
-            onNavigateToSearch={() => setCurrentScreen('search')}
-            onNavigateToMap={() => setCurrentScreen('map')}
-            onNavigateToEvents={() => setCurrentScreen('events')}
-            onNavigateToProfile={() => setCurrentScreen('myprofile')}
-            onNavigateToNotifications={() => setCurrentScreen('notifications')}
-            onNavigateToInvite={() => setCurrentScreen('invitefriend')}
+            events={events}
+            bookmarkedIds={bookmarkedIds}
+            onToggleBookmark={handleToggleBookmark}
+            onCreateEvent={handleCreateEvent}
+            userProfile={userProfile}
+            onUpgradePro={() =>
+              setUserProfile((prev) => ({ ...prev, isPro: true }))
+            }
+            onSelectEvent={handleSelectEvent}
+            onSignOut={() => {
+              setHistory([]);
+              setCurrentScreen('signin');
+            }}
+            onNavigateToSearch={() => navigateTo('search')}
+            onNavigateToMap={() => navigateTo('map')}
+            onNavigateToEvents={() => navigateTo('events')}
+            onNavigateToBookmarkedEvents={() => navigateTo('bookmarkedevents')}
+            onNavigateToProfile={() => navigateTo('myprofile')}
+            onNavigateToNotifications={() => navigateTo('notifications')}
+            onNavigateToInvite={() => navigateTo('invitefriend')}
           />
         );
     }
@@ -252,7 +384,7 @@ export default function App() {
         {renderScreen()}
         <DemoSwitcher
           currentScreen={currentScreen}
-          onSelectScreen={(screenId) => setCurrentScreen(screenId)}
+          onSelectScreen={(screenId) => navigateTo(screenId)}
         />
       </View>
     </SafeAreaProvider>

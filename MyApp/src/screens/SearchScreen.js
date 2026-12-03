@@ -18,75 +18,51 @@ import {
   LeadershipThumb,
   KidsThumb,
   GalaMusicThumb,
+  SneakersThumb,
 } from '../components/EventThumbnails';
 import FilterModal from '../components/FilterModal';
-
-const initialEvents = [
-  {
-    id: '1',
-    date: '1ST MAY- SAT -2:00 PM',
-    title: 'A virtual evening of smooth jazz',
-    category: 'music',
-    type: 'jazz',
-    location: 'Online Live Broadcast',
-  },
-  {
-    id: '2',
-    date: '1ST MAY- SAT -2:00 PM',
-    title: "Jo malone london's mother's day",
-    category: 'arts',
-    type: 'mothersday',
-    location: 'Radius Gallery London, UK',
-  },
-  {
-    id: '3',
-    date: '1ST MAY- SAT -2:00 PM',
-    title: "Women's leadership conference",
-    category: 'business',
-    type: 'leadership',
-    location: 'Gala Convention Center',
-  },
-  {
-    id: '4',
-    date: '1ST MAY- SAT -2:00 PM',
-    title: 'International kids safe parents night out',
-    category: 'family',
-    type: 'kids',
-    location: 'Bellevue Community Hall',
-  },
-  {
-    id: '5',
-    date: '1ST MAY- SAT -2:00 PM',
-    title: 'International gala music festival',
-    category: 'music',
-    type: 'gala',
-    location: '36 Guild Street London, UK',
-  },
-];
+import { initialEventsData } from '../data/eventsData';
 
 const filterCategories = [
   { id: 'all', label: 'All' },
   { id: 'music', label: 'Music' },
-  { id: 'arts', label: 'Arts' },
-  { id: 'business', label: 'Business' },
-  { id: 'family', label: 'Family' },
+  { id: 'art', label: 'Art' },
+  { id: 'sports', label: 'Sports' },
+  { id: 'food', label: 'Food' },
 ];
 
-export default function SearchScreen({ onBack, onSelectEvent }) {
+export default function SearchScreen({
+  onBack,
+  onSelectEvent,
+  events = initialEventsData,
+}) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('all');
+  const [priceRange, setPriceRange] = useState(null);
+  const [selectedLocation, setSelectedLocation] = useState('All Locations');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const filteredEvents = useMemo(() => {
-    return initialEvents.filter((item) => {
-      const matchesSearch = item.title
-        .toLowerCase()
-        .includes(searchQuery.trim().toLowerCase());
+    const q = searchQuery.trim().toLowerCase();
+    return events.filter((item) => {
+      const matchesSearch =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        (item.location || '').toLowerCase().includes(q) ||
+        (item.address || '').toLowerCase().includes(q);
       const matchesFilter =
         selectedFilter === 'all' || item.category === selectedFilter;
-      return matchesSearch && matchesFilter;
+      const matchesPrice =
+        !priceRange ||
+        ((item.price ?? 50) >= priceRange.min &&
+          (item.price ?? 50) <= priceRange.max);
+      const matchesCity =
+        selectedLocation === 'All Locations' ||
+        item.city === selectedLocation ||
+        (item.address || '').includes(selectedLocation);
+      return matchesSearch && matchesFilter && matchesPrice && matchesCity;
     });
-  }, [searchQuery, selectedFilter]);
+  }, [events, searchQuery, selectedFilter, priceRange, selectedLocation]);
 
   const renderThumbnail = (type) => {
     switch (type) {
@@ -98,6 +74,8 @@ export default function SearchScreen({ onBack, onSelectEvent }) {
         return <LeadershipThumb size={76} />;
       case 'kids':
         return <KidsThumb size={76} />;
+      case 'sneakers':
+        return <SneakersThumb size={76} />;
       case 'gala':
         return <GalaMusicThumb size={76} />;
       default:
@@ -199,7 +177,7 @@ export default function SearchScreen({ onBack, onSelectEvent }) {
 
                 {/* Right Info */}
                 <View style={styles.cardInfo}>
-                  <Text style={styles.cardDate}>{item.date}</Text>
+                  <Text style={styles.cardDate}>{item.shortDate || item.date}</Text>
                   <Text style={styles.cardTitle} numberOfLines={2}>
                     {item.title}
                   </Text>
@@ -220,11 +198,21 @@ export default function SearchScreen({ onBack, onSelectEvent }) {
           onClose={() => setIsFilterModalOpen(false)}
           onApply={(filters) => {
             if (filters.category) {
-              setSelectedFilter(filters.category === 'art' ? 'arts' : filters.category);
+              setSelectedFilter(filters.category === 'party' ? 'food' : filters.category);
+            }
+            if (filters.priceRange) {
+              setPriceRange(filters.priceRange);
+            }
+            if (filters.location) {
+              setSelectedLocation(filters.location);
             }
             setIsFilterModalOpen(false);
           }}
-          onReset={() => setSelectedFilter('all')}
+          onReset={() => {
+            setSelectedFilter('all');
+            setPriceRange(null);
+            setSelectedLocation('All Locations');
+          }}
         />
       </Modal>
     </SafeAreaView>
