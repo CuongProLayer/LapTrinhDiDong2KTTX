@@ -19,6 +19,7 @@ import {
   KidsThumb,
   GalaMusicThumb,
 } from '../components/EventThumbnails';
+import FilterModal from '../components/FilterModal';
 
 const initialEvents = [
   {
