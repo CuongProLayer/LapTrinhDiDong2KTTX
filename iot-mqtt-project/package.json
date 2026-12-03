@@ -1,0 +1,18 @@
+{
+  "name": "iot-mqtt-project",
+  "version": "1.0.0",
+  "description": "Do an cuoi ky: He thong IoT giam sat nhiet do/do am va dieu khien quat/den qua MQTT",
+  "scripts": {
+    "broker": "node broker/broker_local.js",
+    "sim": "node simulator/device_simulator.js",
+    "server": "node server/server.js"
+  },
+  "dependencies": {
+    "aedes": "^0.51.3",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "mongodb": "^6.8.0",
+    "mqtt": "^5.10.1",
+    "websocket-stream": "^5.5.2"
+  }
+}

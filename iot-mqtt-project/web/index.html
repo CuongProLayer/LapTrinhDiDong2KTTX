@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT Admin - Giam sat nhiet do</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --on:#22c55e; --off:#475569; --accent:#38bdf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--text); padding:16px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:12px; }
+  .card { background:var(--card); border-radius:12px; padding:16px; }
+  .label { color:var(--muted); font-size:13px; }
+  .value { font-size:36px; font-weight:700; margin-top:4px; }
+  .btn { width:100%; padding:12px; border:0; border-radius:8px; font-size:15px; font-weight:600; color:#fff; background:var(--off); cursor:pointer; margin-top:8px; }
+  .btn.on { background:var(--on); }
+  .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:6px 8px; border-bottom:1px solid #334155; }
+  th { color:var(--muted); font-weight:500; }
+  canvas { width:100%; height:200px; display:block; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:999px; background:#334155; color:var(--muted); }
+</style>
+</head>
+<body>
+  <h1>Giam sat nhiet do - do am</h1>
+  <div class="sub">Cap nhat: <span id="updated">--</span> · Luu tru: <span class="tag" id="db">--</span></div>
+
+  <div class="grid">
+    <div class="card"><div class="label">Nhiet do</div><div class="value"><span id="temp">--</span> °C</div></div>
+    <div class="card"><div class="label">Do am</div><div class="value"><span id="humi">--</span> %</div></div>
+    <div class="card">
+      <div class="label">Quat</div>
+      <button class="btn" id="fan" onclick="toggle('fan')">--</button>
+    </div>
+    <div class="card">
+      <div class="label">Den LED</div>
+      <button class="btn" id="led" onclick="toggle('led')">--</button>
+    </div>
+    <div class="card">
+      <div class="label">Che do tu dong (quat)</div>
+      <button class="btn" id="auto" onclick="toggleAuto()">--</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:12px">
+    <div class="label" style="margin-bottom:8px">Bieu do 50 diem gan nhat (do: nhiet do, xanh: do am)</div>
+    <canvas id="chart" width="900" height="200"></canvas>
+  </div>
+
+  <div class="card">
+    <div class="label" style="margin-bottom:8px">Lich su</div>
+    <table>
+      <thead><tr><th>Thoi gian</th><th>Nhiet do</th><th>Do am</th><th>Quat</th><th>Den</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+<script>
+let status = {};
+
+function setBtn(id, label, on) {
+  const b = document.getElementById(id);
+  b.textContent = label;
+  b.classList.toggle('on', on);
+}
+
+async function refresh() {
+  try {
+    status = await (await fetch('/api/status')).json();
+    document.getElementById('temp').textContent = status.temp ?? '--';
+    document.getElementById('humi').textContent = status.humi ?? '--';
+    document.getElementById('db').textContent = status.db;
+    document.getElementById('updated').textContent = status.updatedAt ? new Date(status.updatedAt).toLocaleTimeString() : '--';
+    setBtn('fan', status.fan === 'ON' ? 'DANG BAT - bam de TAT' : 'DANG TAT - bam de BAT', status.fan === 'ON');
+    setBtn('led', status.led === 'ON' ? 'DANG BAT - bam de TAT' : 'DANG TAT - bam de BAT', status.led === 'ON');
+    setBtn('auto', status.auto ? 'DANG BAT - bam de TAT' : 'DANG TAT - bam de BAT', status.auto);
+
+    const hist = await (await fetch('/api/history?limit=50')).json();
+    drawChart(hist);
+    document.getElementById('rows').innerHTML = hist.slice(-10).reverse().map(r =>
+      `<tr><td>${new Date(r.time).toLocaleTimeString()}</td><td>${r.temp}</td><td>${r.humi}</td><td>${r.fan}</td><td>${r.led}</td></tr>`
+    ).join('');
+  } catch (e) { console.error(e); }
+}
+
+async function toggle(device) {
+  const next = status[device] === 'ON' ? 'OFF' : 'ON';
+  await fetch('/api/control', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ device, state:next }) });
+  setTimeout(refresh, 400);
+}
+
+async function toggleAuto() {
+  await fetch('/api/auto', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ enabled: !status.auto }) });
+  refresh();
+}
+
+function drawChart(data) {
+  const c = document.getElementById('chart'), g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  if (data.length < 2) return;
+  const line = (key, color, min, max) => {
+    g.strokeStyle = color; g.lineWidth = 2; g.beginPath();
+    data.forEach((d, i) => {
+      const x = (i / (data.length - 1)) * (c.width - 20) + 10;
+      const y = c.height - 10 - ((d[key] - min) / (max - min)) * (c.height - 20);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.stroke();
+  };
+  line('temp', '#f87171', 20, 45);
+  line('humi', '#38bdf8', 30, 100);
+}
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
