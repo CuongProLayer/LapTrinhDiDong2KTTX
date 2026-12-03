@@ -10,6 +10,7 @@ import {
   Platform,
   ActivityIndicator,
   Linking,
+  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -25,6 +26,8 @@ import {
 } from '../components/EventThumbnails';
 import { initialEventsData } from '../data/eventsData';
 import { buildLeafletMapHtml } from '../utils/mapHtml';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const DEFAULT_COORDS = {
   latitude: 10.7769,
@@ -398,33 +401,35 @@ export default function MapViewScreen({
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
       {/* Interactive Pan/Zoom Map Canvas */}
-      <View style={styles.mapCanvas}>
-        {Platform.OS === 'web' ? (
-          <View style={styles.webFallback}>
-            <Text style={styles.webFallbackText}>
-              Vị trí hiện tại: {userCoords.latitude.toFixed(5)}, {userCoords.longitude.toFixed(5)}
-            </Text>
-          </View>
-        ) : (
-          <WebView
-            ref={webViewRef}
-            source={{ html: initialHtml, baseUrl: 'https://localhost/' }}
-            originWhitelist={['*']}
-            javaScriptEnabled
-            domStorageEnabled
-            mixedContentMode="compatibility"
-            onMessage={onWebMessage}
-            style={styles.webview}
-          />
-        )}
+      {Platform.OS === 'web' ? (
+        <View style={styles.webFallback}>
+          <Text style={styles.webFallbackText}>
+            Vị trí hiện tại: {userCoords.latitude.toFixed(5)}, {userCoords.longitude.toFixed(5)}
+          </Text>
+        </View>
+      ) : (
+        <WebView
+          ref={webViewRef}
+          source={{ html: initialHtml, baseUrl: 'https://localhost/' }}
+          originWhitelist={['*']}
+          javaScriptEnabled
+          domStorageEnabled
+          mixedContentMode="compatibility"
+          androidLayerType="hardware"
+          onMessage={onWebMessage}
+          onLoadEnd={() => {
+            setTimeout(() => setMapReady(true), 300);
+          }}
+          style={styles.webview}
+        />
+      )}
 
-        {!mapReady && Platform.OS !== 'web' && (
-          <View style={styles.mapLoadingOverlay}>
-            <ActivityIndicator size="large" color="#5669FF" />
-            <Text style={styles.mapLoadingText}>Đang tải bản đồ...</Text>
-          </View>
-        )}
-      </View>
+      {!mapReady && Platform.OS !== 'web' && (
+        <View style={styles.mapLoadingOverlay} pointerEvents="none">
+          <ActivityIndicator size="large" color="#5669FF" />
+          <Text style={styles.mapLoadingText}>Đang tải bản đồ...</Text>
+        </View>
+      )}
 
       {/* Floating Top Header Section */}
       <SafeAreaView edges={['top']} style={styles.topSafeArea} pointerEvents="box-none">
@@ -636,11 +641,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#EEF1F5',
   },
-  mapCanvas: {
-    ...StyleSheet.absoluteFillObject,
-  },
   webview: {
     flex: 1,
+    width: SCREEN_WIDTH,
+    height: SCREEN_HEIGHT,
     backgroundColor: '#EEF1F5',
   },
   webFallback: {

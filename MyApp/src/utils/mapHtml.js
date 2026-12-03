@@ -12,7 +12,7 @@ export function buildLeafletMapHtml(initialCenter) {
   <style>${LEAFLET_CSS}</style>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body, #map { width: 100%; height: 100%; overflow: hidden; background: #eef1f5; }
+    html, body, #map { width: 100vw; height: 100vh; overflow: hidden; background: #e8ecf2; }
     .leaflet-control-attribution { font-size: 9px !important; opacity: 0.65; }
 
     .user-dot-wrap {
@@ -89,8 +89,8 @@ export function buildLeafletMapHtml(initialCenter) {
     });
 
     const streetLayer = L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-      { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO' }
+      'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+      { maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }
     );
     const osmFallback = L.tileLayer(
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -222,6 +222,10 @@ export function buildLeafletMapHtml(initialCenter) {
         zoom: map.getZoom()
       });
     });
+
+    setTimeout(function() {
+      map.invalidateSize();
+    }, 250);
 
     postMsg({ type: 'MAP_READY' });
   </script>
