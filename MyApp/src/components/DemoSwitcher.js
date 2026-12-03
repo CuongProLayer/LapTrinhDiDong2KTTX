@@ -59,12 +59,12 @@ export default function DemoSwitcher({ currentScreen, onSelectScreen }) {
       onPanResponderRelease: (_, gestureState) => {
         pan.flattenOffset();
         const nextX = Math.max(
-          -(SCREEN_WIDTH - 140),
-          Math.min(0, currentOffset.current.x + gestureState.dx)
+          0,
+          Math.min(SCREEN_WIDTH - 130, currentOffset.current.x + gestureState.dx)
         );
         const nextY = Math.max(
-          -(SCREEN_HEIGHT - 180),
-          Math.min(70, currentOffset.current.y + gestureState.dy)
+          -(SCREEN_HEIGHT - 230),
+          Math.min(110, currentOffset.current.y + gestureState.dy)
         );
         currentOffset.current = { x: nextX, y: nextY };
         pan.setValue({ x: nextX, y: nextY });
@@ -166,8 +166,8 @@ const styles = StyleSheet.create({
   },
   floatingAnchor: {
     position: 'absolute',
-    bottom: 94,
-    right: 14,
+    bottom: 148,
+    left: 14,
     zIndex: 9999,
   },
   floatingTrigger: {

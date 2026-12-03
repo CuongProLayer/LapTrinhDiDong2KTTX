@@ -1,3 +1,5 @@
+import { LEAFLET_CSS, LEAFLET_JS } from './leafletInline';
+
 export function buildLeafletMapHtml(initialCenter) {
   const lat = initialCenter?.latitude ?? 10.7769;
   const lng = initialCenter?.longitude ?? 106.7009;
@@ -7,8 +9,7 @@ export function buildLeafletMapHtml(initialCenter) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>${LEAFLET_CSS}</style>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body, #map { width: 100%; height: 100%; overflow: hidden; background: #eef1f5; }
@@ -78,6 +79,7 @@ export function buildLeafletMapHtml(initialCenter) {
 </head>
 <body>
   <div id="map"></div>
+  <script>${LEAFLET_JS}</script>
   <script>
     const map = L.map('map', {
       center: [${lat}, ${lng}],

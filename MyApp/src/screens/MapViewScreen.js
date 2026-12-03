@@ -408,13 +408,12 @@ export default function MapViewScreen({
         ) : (
           <WebView
             ref={webViewRef}
-            source={{ html: initialHtml }}
+            source={{ html: initialHtml, baseUrl: 'https://localhost/' }}
             originWhitelist={['*']}
             javaScriptEnabled
             domStorageEnabled
             mixedContentMode="compatibility"
             onMessage={onWebMessage}
-            onLoadEnd={() => setMapReady(true)}
             style={styles.webview}
           />
         )}
